@@ -1,0 +1,107 @@
+=== CHECK 1: FORENSIC AUDIT OF TOY PROXY BUNDLE ===
+  data_sha256: 4ed462dd50330872c87ed7bdca7ed23970e9838ac85a8ca55eb42ae136ca3c8c
+  rows_total: 8192, bound_states: 817 (9.9731%)
+  exact_bound_state_fraction: [0.09961666666, 0.09961666667]
+  task 0 L= 96: bs=201, max_terr=1.41162e-03, max_nerr=2.677e-13, max_sep=55.5356
+  task 1 L=128: bs=214, max_terr=1.62620e-03, max_nerr=3.205e-13, max_sep=75.1230
+  task 2 L=160: bs=200, max_terr=1.83608e-03, max_nerr=4.159e-13, max_sep=94.7772
+  task 3 L=192: bs=202, max_terr=2.06172e-03, max_nerr=5.000e-13, max_sep=114.5553
+  ed_max_ratio_|p-p_ed|/terr: 0.33860 (Strang 2nd-order asymptotic: 1/3)
+  ed_max_sep_diff: 2.83174e-02 (unmonitored by solver)
+  bound_state_max_err(Eb,Zb): 4.552e-15
+  edge_pop_max_observed: 2.287e-23, certified_Phi(95, 61.44): [1.58392e-20, 1.58393e-20]
+
+=== CHECK 2: THEOREM 1 (DIMENSIONS, KS<->LSH EQUIVALENCE, NORM ALGEBRA) ===
+  N= 2: untruncated d=3 (Weyl exact), truncated Lam=1..1 Chebyshev verified
+  N= 4: untruncated d=20 (Weyl exact), truncated Lam=1..2 Chebyshev verified
+  N= 6: untruncated d=175 (Weyl exact), truncated Lam=1..3 Chebyshev verified
+  N= 8: untruncated d=1764 (Weyl exact), truncated Lam=1..4 Chebyshev verified
+  N=10: untruncated d=19404 (Weyl exact), truncated Lam=1..5 Chebyshev verified
+  KS<->LSH N=2 max eigenvalue diff (x=1.7, mu=0.6): 2.220e-15
+  KS<->LSH N=4 full CG (dim=20, x=1.3, mu=0.7) max eig diff: 9.243e-15
+  delta_NL values: [-1, 1]
+  max ||hI||/x=2.00000000 (bound 2), ||h1||/x=1.41421356 (sqrt(2)), ||B_+||/x=1.41421356 (sqrt(2)), ||[h1,h2]||/x^2=2.00000000 (2)
+  max ||[hI0,hI1]||/x^2=2.00000000 (2), ||[hI0,[hI0,hI1]]||/x^3=2.00000000 (2), ||[hI0+hI2,[hI0+hI2,hI1]]||/x^3=8.00000000 (8)
+  max ratios vs Thm1 bounds (must be <= 1): [E,I]=0.8539, [E,[E,I]]=0.7418, [E,[M,I]]=0.8539, [I,[I,E]]=0.6000, [I1,[E0,I0]]=0.8004
+  max mass norms: [M,I]=4.0000 (4), [M,[M,I]]=8.0000 (8), [I,[I,M]]=8.0000 (8), [I1,[I0,M]]=4.0000 (4)
+
+=== CHECK 3: THEOREM 2 (ELECTRIC-FLUX TRUNCATION BOUND) ===
+  SCV  x=4 m/g=0.5 gt=0.2 Lam=3 (d=4): leak=4.348e-33 <= [1.14135e-7, 1.14136e-7] | u_err=1.886e-16 <= [0.00416588, 0.00416589]
+  SCV  x=4 m/g=0.5 gt=0.5 Lam=3 (d=4): leak=1.481e-20 <= [1.56644e-4, 1.56645e-4] | u_err=1.218e-10 <= [0.156220, 0.156221]
+  SCV  x=4 m/g=0.5 gt=1.0 Lam=3 (d=4): leak=1.196e-11 <= [0.0271206, 0.0271207] | u_err=3.477e-06 <= [2.09901, 2.09902]
+  STR3 x=4 m/g=0.5 gt=0.2 Lam=3 (d=3): leak=1.193e-26 <= [3.44835e-5, 3.44836e-5] | u_err=1.092e-13 <= [0.0689340, 0.0689341]
+  STR3 x=4 m/g=0.5 gt=0.5 Lam=1 (d=1): leak=2.204e-01 <= [0.99999, 1.00001] | u_err=5.286e-01 <= [1.99999, 2.00001]
+  STR3 x=4 m/g=0.5 gt=0.5 Lam=2 (d=2): leak=8.747e-07 <= [0.164683, 0.164684] | u_err=1.385e-03 <= [6.99999, 7.00001]
+  STR3 x=4 m/g=0.5 gt=0.5 Lam=3 (d=3): leak=1.652e-16 <= [0.00730184, 0.00730185] | u_err=1.288e-08 <= [1.00961, 1.00962]
+  STR3 x=4 m/g=0.5 gt=1.0 Lam=3 (d=3): leak=2.022e-09 <= [0.271876, 0.271877] | u_err=4.534e-05 <= [13.9999, 14.0001]
+  SCV  x=9 m/g=0.2 gt=0.2 Lam=3 (d=4): leak=1.738e-27 <= [2.85264e-6, 2.85265e-6] | u_err=4.171e-14 <= [0.0209921, 0.0209922]
+  SCV  x=9 m/g=0.2 gt=0.5 Lam=3 (d=4): leak=3.957e-15 <= [0.00341952, 0.00341953] | u_err=6.308e-08 <= [0.736148, 0.736149]
+  Lambda_min(N= 10, x=  4, gt=1.00, eps=1e-3): ours=  8 vs 4x-norm= 17 (ratio=2.12x)
+  Lambda_min(N= 10, x=  4, gt=1.00, eps=1e-6): ours= 11 vs 4x-norm= 22 (ratio=2.00x)
+  Lambda_min(N=128, x= 16, gt=8.00, eps=1e-3): ours= 50 vs 4x-norm=157 (ratio=3.14x)
+  Lambda_min(N=128, x= 16, gt=8.00, eps=1e-6): ours= 56 vs 4x-norm=166 (ratio=2.96x)
+  Lambda_min(N= 60, x=100, gt=0.75, eps=1e-3): ours= 18 vs 4x-norm= 47 (ratio=2.61x)
+  Lambda_min(N= 60, x=100, gt=0.75, eps=1e-6): ours= 22 vs 4x-norm= 53 (ratio=2.41x)
+
+=== CHECK 4: THEOREM 3 (1D LIEB-ROBINSON BOUNDARY/VOLUME BOUND) ===
+  N=4 vs 8 (ell=2, x=1.0, m/g=0.5, tt=0.10): |dE^2|=1.2849e-07 <= [0.404893, 0.404894]
+  N=4 vs 8 (ell=2, x=1.0, m/g=0.5, tt=0.20): |dE^2|=7.3521e-06 <= [3.78208, 3.78209]
+  N=6 vs 10 (ell=3, x=1.0, m/g=0.5, tt=0.05): |dE^2|=3.6883e-13 <= [0.00471352, 0.00471353]
+  N=6 vs 10 (ell=3, x=1.0, m/g=0.5, tt=0.10): |dE^2|=9.2001e-11 <= [0.0777015, 0.0777016]
+  N=6 vs 10 (ell=3, x=1.0, m/g=0.5, tt=0.20): |dE^2|=2.1201e-08 <= [1.39849, 1.39850]
+  N=6 vs 10 (ell=3, x=1.0, m/g=0.5, tt=0.40): |dE^2|=3.4907e-06 <= [34.9686, 34.9687]
+  N=6 vs 10 (ell=3, x=1.0, m/g=0.5, tt=0.80): |dE^2|=1.4869e-04 <= [2565.52, 2565.53]
+  N=6 vs 10 (ell=3, x=2.0, m/g=2.0, tt=0.10): |dE^2|=2.0307e-08 <= [1.39849, 1.39850]
+  N=6 vs 10 (ell=3, x=2.0, m/g=2.0, tt=0.20): |dE^2|=3.3438e-06 <= [34.9686, 34.9687]
+  ell_min(gt=1.0, ga=0.25, eps=1e-3): ell= 30, gL_buf=7.500 (ratio gL_buf/gt=7.500)
+  ell_min(gt=1.0, ga=0.25, eps=1e-6): ell= 35, gL_buf=8.750 (ratio gL_buf/gt=8.750)
+  ell_min(gt=8.0, ga=0.25, eps=1e-3): ell=200, gL_buf=50.000 (ratio gL_buf/gt=6.250)
+  ell_min(gt=8.0, ga=0.10, eps=1e-3): ell=490, gL_buf=49.000 (ratio gL_buf/gt=6.125)
+  ell_min(gt=8.0, ga=0.10, eps=1e-6): ell=496, gL_buf=49.600 (ratio gL_buf/gt=6.200)
+
+=== CHECK 5: THEOREM 4 (EVEN-ODD 2ND-ORDER TROTTER BOUNDS VS DSS23) ===
+  N=4 Lam=1 x=1 m/g=0.5: act=2.3408e-04 <= Thm4=[9.13333e-4, 9.13334e-4] (3.9x) | DSS23=[0.0110395, 0.0110396] (12.09x looser)
+  N=4 Lam=2 x=2 m/g=0.5: act=1.1085e-03 <= Thm4=[0.00540457, 0.00540458] (4.9x) | DSS23=[0.0796097, 0.0796098] (14.73x looser)
+  N=4 Lam=2 x=4 m/g=0.2: act=1.1334e-04 <= Thm4=[7.37358e-4, 7.37359e-4] (6.5x) | DSS23=[0.0160878, 0.0160879] (21.82x looser)
+  N=6 Lam=1 x=2 m/g=0.5: act=2.4956e-04 <= Thm4=[0.00121488, 0.00121489] (4.9x) | DSS23=[0.0143926, 0.0143927] (11.85x looser)
+  N=6 Lam=2 x=2 m/g=0.5: act=2.5042e-04 <= Thm4=[0.00134220, 0.00134221] (5.4x) | DSS23=[0.0149268, 0.0149269] (11.12x looser)
+  Split N=4 Lam=2 x=2 m/g=0.5: act=1.1115e-03 <= Thm4b=[0.0208296, 0.0208297] | t3_exact=1.9486 <= 26.7684
+  Split N=6 Lam=2 x=2 m/g=0.5: act=2.4759e-04 <= Thm4b=[0.00404935, 0.00404936] | t3_exact=3.3689 <= 40.5061
+  x=  1 Lam= 4 m/g=1.0: DSS23=[52.89764, 52.89765] | Thm4a=[10.85416, 10.85417] (4.87x) | Thm4b=[15.72303, 15.72304] (3.36x)
+  x=  4 Lam= 6 m/g=0.5: DSS23=[1919.315, 1919.316] | Thm4a=[248.0833, 248.0834] (7.74x) | Thm4b=[559.6908, 559.6909] (3.43x)
+  x= 16 Lam= 6 m/g=0.2: DSS23=[97575.63, 97575.64] | Thm4a=[9736.653, 9736.654] (10.02x) | Thm4b=[29679.53, 29679.54] (3.29x)
+  x= 16 Lam= 6 m/g=2.0: DSS23=[131038.0, 131038.1] | Thm4a=[16272.33, 16272.34] (8.05x) | Thm4b=[36215.21, 36215.22] (3.62x)
+  x= 64 Lam= 8 m/g=0.5: DSS23=[6.154340e+6, 6.154341e+6] | Thm4a=[589334.6, 589334.7] (10.44x) | Thm4b=[1.865679e+6, 1.865680e+6] (3.30x)
+  x=100 Lam=10 m/g=0.5: DSS23=[2.320803e+7, 2.320804e+7] | Thm4a=[2.195418e+6, 2.195419e+6] (10.57x) | Thm4b=[7.064285e+6, 7.064286e+6] (3.29x)
+  Crossover Thm4a (x=0.01, Lam=1, mu=0): (DSS-Thm4)/x = [0.00330686, 0.00330687] > 0
+  Crossover Thm4b (x=0.01, Lam=1, mu=0): (DSS-Thm4)/x = [0.00281997, 0.00281998] > 0
+  Tiny-x note (Lam=1, mu=0, x=1e-3): DSS23(0)=[6.9313e-5, 6.9314e-5] < Thm4a=[8.4501e-5, 8.4503e-5]
+  Joint(N= 10, x=  4, m/g=0.5, gt=1.00, eps=1e-2): Lam=  7, s_un=    81, s_sp=   131, s_DSS=   248 (gain=3.06x)
+  Joint(N= 10, x=  4, m/g=0.5, gt=1.00, eps=1e-3): Lam=  8, s_un=   261, s_sp=   418, s_DSS=   789 (gain=3.02x)
+  Joint(N= 60, x=100, m/g=1.0, gt=0.75, eps=1e-2): Lam= 17, s_un=  1202, s_sp=  2139, s_DSS=  3914 (gain=3.26x)
+  Joint(N=128, x= 16, m/g=0.2, gt=8.00, eps=1e-2): Lam= 48, s_un= 20128, s_sp= 30323, s_DSS= 55523 (gain=2.76x)
+
+=== CHECK 6: arXiv:2602.18080 AUDIT & N=6,8 SU(2) LSH BENCHMARKS ===
+  2602 l_i= 1: ||dH_I||/x=1.71011, std(dH_E)=2.8374, root_inf_full=1.14530e-01, root_inf_HIonly=8.24733e-02
+  2602 l_i= 2: ||dH_I||/x=1.16538, std(dH_E)=4.5580, root_inf_full=1.04917e-01, root_inf_HIonly=2.52562e-02
+  2602 l_i= 4: ||dH_I||/x=0.64146, std(dH_E)=7.6455, root_inf_full=2.27652e-01, root_inf_HIonly=9.10175e-03
+  2602 l_i= 8: ||dH_I||/x=0.35195, std(dH_E)=13.7928, root_inf_full=5.79723e-01, root_inf_HIonly=3.48357e-03
+  2602 l_i=16: ||dH_I||/x=0.18571, std(dH_E)=26.1059, root_inf_full=9.63085e-01, root_inf_HIonly=1.52203e-03
+  2602 l_i=16 variants: std(r=0..N-1)=28.0892, std(incl (1,0))=24.0503, 1-F_full=9.98637e-01
+  Vac N=6 mid=2 x=  1: <E^2_mid>=0.095218
+  Vac N=6 mid=2 x=  4: <E^2_mid>=0.201026
+  Vac N=6 mid=2 x= 16: <E^2_mid>=0.306442
+  Vac N=6 mid=2 x= 64: <E^2_mid>=0.358701
+  Vac N=6 mid=2 x=256: <E^2_mid>=0.374867
+  Vac N=8 mid=3 x=  1: <E^2_mid>=0.092558
+  Vac N=8 mid=3 x=  4: <E^2_mid>=0.160503
+  Vac N=8 mid=3 x= 16: <E^2_mid>=0.196302
+  Vac N=8 mid=3 x= 64: <E^2_mid>=0.216059
+  Vac N=8 mid=3 x=256: <E^2_mid>=0.223781
+  Quench gt=0.0: E^2_mid=0.75000, max P(NL>1,2,3)=(0.000e+00,0.000e+00,0.000e+00)
+  Quench gt=0.5: E^2_mid=0.94742, max P(NL>1,2,3)=(2.204e-01,8.747e-07,1.652e-16)
+  Quench gt=1.0: E^2_mid=0.73693, max P(NL>1,2,3)=(1.914e-01,6.958e-04,2.022e-09)
+  Quench gt=2.0: E^2_mid=0.62689, max P(NL>1,2,3)=(1.378e-01,1.031e-02,1.107e-04)
+  Quench gt=4.0: E^2_mid=0.77380, max P(NL>1,2,3)=(1.912e-01,2.007e-02,2.220e-04)
+
+SUMMARY_JSON {"audit_2602_root_inf_HIonly_l16": 0.001522, "audit_2602_root_inf_full_l16": 0.963085, "claim_type": "partial_result", "ks2_max_eig_diff": 2.2e-15, "ks4_max_eig_diff": 9.2e-15, "problem": "PC-006251", "status": "PASS", "thm2_cases_passed": 24, "thm3_cases_passed": 13, "thm4_exact_cases_passed": 5, "thm4_max_ratio_vs_dss23_x100": 10.5711, "thm4_split_ratio_vs_dss23_x100": 3.2853, "toy_bound_states": 817, "toy_exact_bs_fraction": "[0.09961666666, 0.09961666667]", "toy_rows_audited": 8192}

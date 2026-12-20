@@ -1,0 +1,101 @@
+{
+  "problem": "PC-006251",
+  "problem_number": 6251,
+  "title": "Certified electric-flux truncation, Lieb-Robinson volume, and even-odd Suzuki-Trotter error bounds for (1+1)D SU(2) loop-string-hadron real-time evolution (with audits of arXiv:2602.18080 and exploratory proxy data)",
+  "claim_type": "partial_result",
+  "which_open_part": "Establishes four certified analytical theorems plus two audits for the Hamiltonian formulation of (1+1)D SU(2) lattice gauge theory with fundamental staggered fermions in the loop-string-hadron (LSH) basis (OBC, Q=N, q=0, N_L(r) <= Lambda = 2 j_max): (1) closed-form untruncated (Weyl) and link-flux-truncated (Chebyshev) physical-sector dimensions, exact two-site operator-norm bound ||h_{I,Lambda}(r)||_op <= 2x (4x tighter than the entrywise link-norm bound 8x in Tong et al. 2022), strict Delta N_L(r) = +-1, and truncation-uniform split/mass/electric nested-commutator bounds (cross-checked against explicit SU(2) Clebsch-Gordan projection on N=2 to 2.220e-15 and N=4 to 9.243e-15); (2) exact volume- and mass-independent exponential-moment / Bessel-tail electric-flux leakage bound Phi(d, 2x t_tilde) and Duhamel Hamiltonian-truncation error bound (reducing certified Lambda_min by 2.00x-3.14x vs. the 4x-norm baseline); (3) exact 1D interaction-picture Lieb-Robinson boundary/volume error bound <= 8 x t_tilde ||O_{r_0}|| I_ell(8 x t_tilde) independent of Lambda and m/g (confirming fixed physical buffer gL_buf -> 2e gt); and (4) explicit even-odd second-order Suzuki-Trotter bounds for both unsplit (V_2^{eo}) and SVD-split (V_2^{eo,split}) product formulas plus a joint (Lambda, s) error budget, strictly beating unshifted Davoudi, Shaw & Stryker (2023) rho^{LSH}(x,Lambda,mu) in all 10 monomials, beating shifted rho^{LSH}(x,Lambda-1,mu) in all 7 leading monomials and pointwise for all x >= 0.01, Lambda >= 1, mu >= 0 (and all x > 0 for Lambda >= 3; 10.57x unsplit and 3.29x SVD-split at x=100, Lambda=10, m/g=0.5). Also audits the weak-coupling approximation in arXiv:2602.18080 (showing H_I^{approx} converges as O(1/l_i) while omitting q(r) and the local (1,0) term in H_E^{approx} omits a Theta(l_i N) confining tilt causing full-evolution root infidelity 1-sqrt(F)=0.963085, 1-F=0.998637 at N=6, l_i=16, x=16, gt=1.0) and performs a complete 8,192-row forensic audit of the exploratory Fano-Anderson toy proxy dataset. Does NOT perform a dynamical ga -> 0, gL -> inf continuum extrapolation of string-breaking observables or execute on quantum hardware.",
+  "main_results": {
+    "theorem1_algebra_and_dimensions": {
+      "exact_dimensions_verified_N": [2, 4, 6, 8, 10],
+      "exact_dimensions_untruncated": {"2": 3, "4": 20, "6": 175, "8": 1764, "10": 19404},
+      "ks_lsh_N2_max_eig_diff": 2.220e-15,
+      "ks_lsh_N4_cg_max_eig_diff": 9.243e-15,
+      "delta_NL_allowed": [-1, 1],
+      "max_hI_over_x": 2.0,
+      "max_h_split_over_x": 1.41421356,
+      "max_comm_h1_h2_over_x2": 2.0,
+      "max_comm_hI0_hI1_over_x2": 2.0,
+      "max_comm_hI0_hI0_hI1_over_x3_untruncated": 2.0,
+      "max_comm_hI0hI2_hI1_over_x3_untruncated": 8.0
+    },
+    "theorem2_truncation_bounds": {
+      "cases_passed": 24,
+      "lambda_min_comparisons": [
+        {"N": 10, "x": 4, "gt": 1.0, "eps": "1e-3", "ours": 8, "four_x_norm": 17},
+        {"N": 10, "x": 4, "gt": 1.0, "eps": "1e-6", "ours": 11, "four_x_norm": 22},
+        {"N": 128, "x": 16, "gt": 8.0, "eps": "1e-3", "ours": 50, "four_x_norm": 157},
+        {"N": 128, "x": 16, "gt": 8.0, "eps": "1e-6", "ours": 56, "four_x_norm": 166},
+        {"N": 60, "x": 100, "gt": 0.75, "eps": "1e-3", "ours": 18, "four_x_norm": 47},
+        {"N": 60, "x": 100, "gt": 0.75, "eps": "1e-6", "ours": 22, "four_x_norm": 53}
+      ]
+    },
+    "theorem3_lieb_robinson": {
+      "cases_passed": 13,
+      "asymptotic_physical_buffer_ratio": "2e ~ 5.437",
+      "certified_buffers": [
+        {"gt": 1.0, "ga": 0.25, "eps": "1e-3", "ell_min": 30, "gL_buf": 7.5},
+        {"gt": 1.0, "ga": 0.25, "eps": "1e-6", "ell_min": 35, "gL_buf": 8.75},
+        {"gt": 8.0, "ga": 0.25, "eps": "1e-3", "ell_min": 200, "gL_buf": 50.0},
+        {"gt": 8.0, "ga": 0.10, "eps": "1e-3", "ell_min": 490, "gL_buf": 49.0},
+        {"gt": 8.0, "ga": 0.10, "eps": "1e-6", "ell_min": 496, "gL_buf": 49.6}
+      ]
+    },
+    "theorem4_even_odd_trotter": {
+      "exact_matrix_exp_cases_passed": 5,
+      "per_site_comparison_x100_Lam10_mg05": {
+        "DSS23": "[2.320803e+7, 2.320804e+7]",
+        "Thm4a_unsplit": "[2.195418e+6, 2.195419e+6]",
+        "Thm4b_split": "[7.064285e+6, 7.064286e+6]",
+        "gain_unsplit_vs_DSS23": 10.5711,
+        "gain_split_vs_DSS23": 3.2853
+      },
+      "joint_error_budgets": [
+        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-2", "Lambda": 7, "s_un": 81, "s_sp": 131, "s_DSS": 248},
+        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-3", "Lambda": 8, "s_un": 261, "s_sp": 418, "s_DSS": 789},
+        {"N": 60, "x": 100, "mg": 1.0, "gt": 0.75, "eps": "1e-2", "Lambda": 17, "s_un": 1202, "s_sp": 2139, "s_DSS": 3914},
+        {"N": 128, "x": 16, "mg": 0.2, "gt": 8.0, "eps": "1e-2", "Lambda": 48, "s_un": 20128, "s_sp": 30323, "s_DSS": 55523}
+      ]
+    },
+    "audit_2602_18080": {
+      "setup": "N=6, x=16, m/g=0.5, gt=1.0",
+      "l_i_1": {"dHI_over_x": 1.71011, "std_dHE": 2.8374, "root_inf_full": 0.11453, "root_inf_HIonly": 0.082473},
+      "l_i_16": {"dHI_over_x": 0.18571, "std_dHE": 26.1059, "std_dHE_r_all": 28.0892, "std_dHE_incl_10": 24.0503, "root_inf_full": 0.963085, "inf_1_minus_F_full": 0.998637, "root_inf_HIonly": 0.001522}
+    },
+    "audit_toy_proxy_dataset": {
+      "data_sha256": "4ed462dd50330872c87ed7bdca7ed23970e9838ac85a8ca55eb42ae136ca3c8c",
+      "total_rows": 8192,
+      "bound_states_observed": 817,
+      "exact_bound_state_fraction": "[0.09961666666, 0.09961666667]",
+      "max_strang_ratio_vs_ed": 0.3386,
+      "max_unmonitored_sep_diff": 0.0283174,
+      "max_edge_pop_observed": 2.287e-23,
+      "certified_edge_bound_L96": "[1.58392e-20, 1.58393e-20]",
+      "contains_SU2_gauge_physics": false
+    }
+  },
+  "remaining_open": [
+    "Continuum-limit (ga -> 0) and thermodynamic-limit (gL -> inf) extrapolation of real-time string-breaking flux profiles and broken-string product probabilities at fixed m/g and fixed physical string extent.",
+    "Rigorous truncation bound incorporating the quadratic Casimir barrier H_E to prove sub-linear scaling of j_max in (ga)^{-1} as ga -> 0.",
+    "Execution of the full breaking-string evolution on quantum hardware with controlled errors."
+  ],
+  "citations": [
+    {"id": "Kogut1975", "doi": "10.1103/PhysRevD.11.395"},
+    {"id": "Raychowdhury2020a", "doi": "10.1103/PhysRevResearch.2.033039", "arxiv": "1812.07554"},
+    {"id": "Raychowdhury2020b", "doi": "10.1103/PhysRevD.101.114502", "arxiv": "1912.06133"},
+    {"id": "Nachtergaele2006", "doi": "10.1007/s00220-006-1556-1"},
+    {"id": "Nachtergaele2009", "doi": "10.1007/s00220-008-0630-2", "arxiv": "0712.3820"},
+    {"id": "Childs2021", "doi": "10.1103/PhysRevX.11.011020", "arxiv": "1912.08854"},
+    {"id": "Tong2022", "doi": "10.22331/q-2022-09-22-816", "arxiv": "2110.06942"},
+    {"id": "Davoudi2023", "doi": "10.22331/q-2023-12-20-1213", "arxiv": "2212.14030"},
+    {"id": "Ilcic2026", "arxiv": "2602.18080"},
+    {"id": "Gupta2026", "arxiv": "2603.24698"},
+    {"id": "Kaji2026", "arxiv": "2610.24091"},
+    {"id": "Bauer2026", "arxiv": "2611.00214"}
+  ],
+  "verification": {
+    "command": "sh verify.sh",
+    "output_file": "check_output.txt",
+    "status": "PASS",
+    "interval_library": "python-flint Arb with exact arf.man_exp() and Decimal ROUND_FLOOR/ROUND_CEILING outward conversion"
+  }
+}
