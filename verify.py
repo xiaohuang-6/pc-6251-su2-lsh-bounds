@@ -178,6 +178,133 @@ def arb_bessel_i(n: int, z: flint.arb) -> flint.arb:
             raise RuntimeError(f"arb_bessel_i did not converge for n={n}, z={z}")
 
 
+def arb_bessel_debye_F(alpha: flint.arb) -> flint.arb:
+    """Exponent F(alpha) = sqrt(alpha^2 + 1) - alpha * arsinh(alpha) for I_{alpha*z}(z)."""
+    r = (alpha * alpha + flint.arb(1)).sqrt()
+    return r - alpha * (alpha + r).log()
+
+
+def arb_bessel_threshold() -> tuple[flint.arb, flint.arb, flint.arb]:
+    """Certified (alpha_*, beta_*, c_* = 4*alpha_*) where F(alpha_*) = 0, beta_* tanh(beta_*) = 1."""
+    lo = flint.arb(1)
+    hi = flint.arb(2)
+    for _ in range(260):
+        mid = (lo + hi) / flint.arb(2)
+        if arb_bessel_debye_F(mid).lower() > 0:
+            lo = mid
+        else:
+            hi = mid
+    a_star = lo.union(hi)
+    r = (a_star * a_star + flint.arb(1)).sqrt()
+    b_star = (a_star + r).log()
+    c_star = flint.arb(4) * a_star
+    # Certify root enclosure directly
+    assert arb_bessel_debye_F(a_star).contains(flint.arb(0))
+    assert (b_star * b_star.tanh() - flint.arb(1)).contains(flint.arb(0))
+    return a_star, b_star, c_star
+
+
+def lsh_basis_loop(N: int, Lam_nl: int, l0: int = 0, Q: int | None = None, q: int = 0) -> list[tuple[tuple[int, int, int], ...]]:
+    """Physical LSH basis under loop-number cutoff 0 <= n_l(r) <= Lam_nl (DSS23 convention)."""
+    if Q is None:
+        Q = N
+    states: list[tuple[tuple[int, int, int], ...]] = []
+
+    def dfs(r: int, NL_prev: int, Q_rem: int, q_rem: int, acc: list[tuple[int, int, int]]) -> None:
+        rem = N - r
+        if Q_rem < 0 or Q_rem > 2 * rem or abs(q_rem) > rem:
+            return
+        if r == N:
+            if Q_rem == 0 and q_rem == 0:
+                states.append(tuple(acc))
+            return
+        for ni in (0, 1):
+            for no in (0, 1):
+                nl = NL_prev - ni * (1 - no)
+                if nl < 0 or nl > Lam_nl:
+                    continue
+                NL_cur = nl + no * (1 - ni)
+                if r == N - 1 and NL_cur != l0 + q:
+                    continue
+                acc.append((nl, ni, no))
+                dfs(r + 1, NL_cur, Q_rem - (ni + no), q_rem - (no - ni), acc)
+                acc.pop()
+
+    dfs(0, l0, Q, q, [])
+    return states
+
+
+def build_loop_N_terms(N: int, Lam_nl: int) -> tuple[list, list[np.ndarray], list[np.ndarray], list[np.ndarray], list[np.ndarray]]:
+    """Build single-site/link operators on loop-cutoff subspace n_l(r) <= Lam_nl (l0=0, Q=N, q=0)."""
+    states = lsh_basis_loop(N, Lam_nl)
+    idx = {s: i for i, s in enumerate(states)}
+    d = len(states)
+    hE = [np.zeros((d, d)) for _ in range(N - 1)]
+    hM = [np.zeros((d, d)) for _ in range(N)]
+    h1 = [np.zeros((d, d)) for _ in range(N - 1)]
+    h2 = [np.zeros((d, d)) for _ in range(N - 1)]
+    for i, st in enumerate(states):
+        for r in range(N - 1):
+            nl, ni, no = st[r]
+            NL = nl + no * (1 - ni)
+            hE[r][i, i] = 0.5 * NL * (0.5 * NL + 1.0)
+        for r in range(N):
+            hM[r][i, i] = ((-1) ** (r + 1)) * (st[r][1] + st[r][2])
+        for r in range(N - 1):
+            nl1, ni1, no1 = st[r]
+            nl2, ni2, no2 = st[r + 1]
+            NL1_in = nl1 + no1 * (1 - ni1)
+            NR2_in = nl2 + ni2 * (1 - no2)
+            assert NL1_in == NR2_in
+            pref_r = 1.0 / math.sqrt(NR2_in + 1.0)
+            for which, mat in (("1", h1[r]), ("2", h2[r])):
+                f2 = [ni1, no1, ni2, no2]
+                if which == "1":
+                    if f2[3] != 1:
+                        continue
+                    fac2 = math.sqrt(nl2 + 1 + ni2)
+                    nl2p = nl2 + (1 - ni2)
+                    sg2 = -1 if (sum(f2[:3]) % 2) else 1
+                    f2[3] = 0
+                    if f2[1] != 0:
+                        continue
+                    fac1 = math.sqrt(nl1 + 2 - ni1)
+                    nl1p = nl1 + ni1
+                    sg1 = -1 if (sum(f2[:1]) % 2) else 1
+                    f2[1] = 1
+                else:
+                    if f2[2] != 1:
+                        continue
+                    fac2 = math.sqrt(nl2 + 2 * (1 - no2))
+                    nl2p = nl2 - no2
+                    if nl2p < 0:
+                        continue
+                    sg2 = -1 if (sum(f2[:2]) % 2) else 1
+                    f2[2] = 0
+                    if f2[0] != 0:
+                        continue
+                    fac1 = math.sqrt(nl1 + 2 * no1)
+                    nl1p = nl1 - (1 - no1)
+                    if nl1p < 0:
+                        continue
+                    sg1 = -1 if (sum(f2[:0]) % 2) else 1
+                    f2[0] = 1
+                if nl1p > Lam_nl or nl2p > Lam_nl:
+                    continue
+                ni1p, no1p, ni2p, no2p = f2
+                NL1_out = nl1p + no1p * (1 - ni1p)
+                pref_l = 1.0 / math.sqrt(NL1_out + 1.0)
+                nst = list(st)
+                nst[r] = (nl1p, ni1p, no1p)
+                nst[r + 1] = (nl2p, ni2p, no2p)
+                j = idx.get(tuple(nst))
+                if j is not None:
+                    v = pref_l * fac1 * sg1 * sg2 * fac2 * pref_r
+                    mat[j, i] += v
+                    mat[i, j] += v
+    return states, hE, hM, h1, h2
+
+
 # ---------------------------------------------------------------------------
 # (1+1)D SU(2) LSH basis and sparse/dense Hamiltonian constructors
 # ---------------------------------------------------------------------------
@@ -870,9 +997,119 @@ def check_theorem1() -> dict:
     max_I1IM = 0.0
     max_dNL = set()
     max_I1h1 = 0.0
+    max_h1h1 = 0.0
+    max_h2h2 = 0.0
+    max_h1h2_adj = 0.0
+    max_h2h1_adj = 0.0
     max_Bp = 0.0
 
-    # 2-site exhaustive for Lam=1..5
+    # 2c-bis. Partial-transpose hopping lemma: color-link swap counterexample,
+    # projected SU(2) link matrices V_r and product V_0 V_1, and random checks.
+    cd4 = []
+    for k in range(4):
+        mk = np.zeros((16, 16), dtype=np.complex128)
+        for s_i in range(16):
+            if not ((s_i >> k) & 1):
+                sg = -1.0 if (bin(s_i & ((1 << k) - 1)).count("1") % 2) else 1.0
+                mk[s_i | (1 << k), s_i] = sg
+        cd4.append(mk)
+    c4 = [mk.conj().T for mk in cd4]
+
+    def _hop_from_blocks(blocks: list[list[np.ndarray]]) -> tuple[np.ndarray, float, float]:
+        M_mat = np.block([[blocks[0][0], blocks[0][1]], [blocks[1][0], blocks[1][1]]])
+        MTc_mat = np.block([[blocks[0][0], blocks[1][0]], [blocks[0][1], blocks[1][1]]])
+        dL_b = blocks[0][0].shape[0]
+        B_op = np.zeros((16 * dL_b, 16 * dL_b), dtype=np.complex128)
+        for a_i in range(2):
+            for b_i in range(2):
+                B_op += np.kron(cd4[a_i] @ c4[2 + b_i], blocks[a_i][b_i])
+        return B_op, float(np.linalg.norm(M_mat, 2)), float(np.linalg.norm(MTc_mat, 2))
+
+    swap_blk = [[np.zeros((2, 2), dtype=np.complex128) for _ in range(2)] for _ in range(2)]
+    for a_i in range(2):
+        for b_i in range(2):
+            swap_blk[a_i][b_i][b_i, a_i] = 1.0
+    B_swap, nM_swap, nMTc_swap = _hop_from_blocks(swap_blk)
+    nB_swap = float(np.linalg.norm(B_swap, 2))
+    nH_swap = float(np.linalg.norm(B_swap + B_swap.conj().T, 2))
+    idx_n2 = [s_i * 2 + l_i for s_i in range(16) if bin(s_i).count("1") == 2 for l_i in range(2)]
+    idx_n3 = [s_i * 2 + l_i for s_i in range(16) if bin(s_i).count("1") == 3 for l_i in range(2)]
+    nB_swap_n2 = float(np.linalg.norm(B_swap[np.ix_(idx_n2, idx_n2)], 2))
+    nB_swap_n3 = float(np.linalg.norm(B_swap[np.ix_(idx_n3, idx_n3)], 2))
+    tol = 1e-11
+    assert abs(nM_swap - 1.0) < tol and abs(nMTc_swap - 2.0) < tol
+    assert abs(nB_swap - 2.0) < tol and abs(nH_swap - 2.0) < tol
+    assert abs(nB_swap_n2 - math.sqrt(2)) < tol and abs(nB_swap_n3 - 2.0) < tol
+
+    ss_half = [Rational(1, 2), Rational(-1, 2)]
+
+    def _proj_su2_link(Lam_v: int) -> list[list[np.ndarray]]:
+        bas = [(j2, mL2, mR2) for j2 in range(Lam_v + 1) for mL2 in range(-j2, j2 + 1, 2) for mR2 in range(-j2, j2 + 1, 2)]
+        bidx = {b_t: i_b for i_b, b_t in enumerate(bas)}
+        dL_v = len(bas)
+        Vb = [[np.zeros((dL_v, dL_v), dtype=np.complex128) for _ in range(2)] for _ in range(2)]
+        for col, (j2, mL2, mR2) in enumerate(bas):
+            for j1 in (j2 - 1, j2 + 1):
+                if j1 < 0 or j1 > Lam_v:
+                    continue
+                pref = math.sqrt((j2 + 1.0) / (j1 + 1.0))
+                for a_i in range(2):
+                    for b_i in range(2):
+                        mL1 = mL2 + int(2 * ss_half[a_i])
+                        mR1 = mR2 + int(2 * ss_half[b_i])
+                        if abs(mL1) > j1 or abs(mR1) > j1:
+                            continue
+                        val = (
+                            pref
+                            * float(CG(Rational(j2, 2), Rational(mL2, 2), Rational(1, 2), ss_half[a_i], Rational(j1, 2), Rational(mL1, 2)).doit())
+                            * float(CG(Rational(j2, 2), Rational(mR2, 2), Rational(1, 2), ss_half[b_i], Rational(j1, 2), Rational(mR1, 2)).doit())
+                        )
+                        Vb[a_i][b_i][bidx[(j1, mL1, mR1)], col] = val
+        return Vb
+
+    max_V_nrm = 0.0
+    max_VTc_nrm = 0.0
+    max_VB_nrm = 0.0
+    max_VH_nrm = 0.0
+    V1_blk = None
+    for Lam_v in (1, 2, 3):
+        Vb = _proj_su2_link(Lam_v)
+        if Lam_v == 1:
+            V1_blk = Vb
+        Bv, nV, nVTc = _hop_from_blocks(Vb)
+        max_V_nrm = max(max_V_nrm, nV)
+        max_VTc_nrm = max(max_VTc_nrm, nVTc)
+        max_VB_nrm = max(max_VB_nrm, float(np.linalg.norm(Bv, 2)))
+        max_VH_nrm = max(max_VH_nrm, float(np.linalg.norm(Bv + Bv.conj().T, 2)))
+    assert V1_blk is not None
+    P_blk = [[sum(np.kron(V1_blk[a_i][c_i], V1_blk[c_i][b_i]) for c_i in range(2)) for b_i in range(2)] for a_i in range(2)]
+    Bp_mat, nP, nPTc = _hop_from_blocks(P_blk)
+    nPB = float(np.linalg.norm(Bp_mat, 2))
+    nPHp = float(np.linalg.norm(Bp_mat + Bp_mat.conj().T, 2))
+    nPHm = float(np.linalg.norm(Bp_mat - Bp_mat.conj().T, 2))
+    assert max_V_nrm <= 1.0 + tol and max_VTc_nrm <= 1.0 + tol
+    assert max_VB_nrm <= math.sqrt(2) + tol and max_VH_nrm <= 2.0 + tol
+    assert nP <= 1.0 + tol and nPTc <= 1.0 + tol
+    assert nPB <= math.sqrt(2) + tol and nPHp <= 2.0 + tol and nPHm <= 2.0 + tol
+
+    # Deterministic random check of the corrected partial-transpose lemma
+    rng_pt = np.random.default_rng(0)
+    max_rand_B = 0.0
+    max_rand_H = 0.0
+    for dL_r in (2, 3):
+        for _ in range(30):
+            Mr = rng_pt.normal(size=(2 * dL_r, 2 * dL_r)) + 1j * rng_pt.normal(size=(2 * dL_r, 2 * dL_r))
+            rblk = [[Mr[a_i * dL_r:(a_i + 1) * dL_r, b_i * dL_r:(b_i + 1) * dL_r] for b_i in range(2)] for a_i in range(2)]
+            MTcr = np.block([[rblk[0][0], rblk[1][0]], [rblk[0][1], rblk[1][1]]])
+            sc_r = max(float(np.linalg.norm(Mr, 2)), float(np.linalg.norm(MTcr, 2)))
+            rblk = [[b_m / sc_r for b_m in row] for row in rblk]
+            Br, _, _ = _hop_from_blocks(rblk)
+            zeta_r = np.exp(1j * float(rng_pt.uniform(0.0, 2.0 * math.pi)))
+            max_rand_B = max(max_rand_B, float(np.linalg.norm(Br, 2)))
+            max_rand_H = max(max_rand_H, float(np.linalg.norm(Br + zeta_r * Br.conj().T, 2)))
+    assert max_rand_B <= math.sqrt(2) + tol and max_rand_H <= 2.0 + tol
+
+    # 2d. Exhaustive bond & nested commutator norms across Lam=1..5 (and boundary walls)
     for Lam in range(1, 6):
         for NR0 in range(Lam + 1):
             for NL1 in range(Lam + 1):
@@ -920,6 +1157,51 @@ def check_theorem1() -> dict:
                         max_I1IE_r = max(max_I1IE_r, float(np.linalg.norm(comm(hI1, comm(hE[0], hI0)), 2)) / (Lam + 1))
                         max_I1IM = max(max_I1IM, float(np.linalg.norm(comm(hI1, comm(hI0, HM)), 2)))
                         max_I1h1 = max(max_I1h1, float(np.linalg.norm(comm(hI0, h1[1]), 2)), float(np.linalg.norm(comm(hI0, h2[1]), 2)))
+                        max_h1h1 = max(max_h1h1, float(np.linalg.norm(comm(h1[0], h1[1]), 2)))
+                        max_h2h2 = max(max_h2h2, float(np.linalg.norm(comm(h2[0], h2[1]), 2)))
+                        max_h1h2_adj = max(max_h1h2_adj, float(np.linalg.norm(comm(h1[0], h2[1]), 2)))
+                        max_h2h1_adj = max(max_h2h1_adj, float(np.linalg.norm(comm(h2[0], h1[1]), 2)))
+
+    # Explicit boundary checks for split-bond proof:
+    # (i) s_3 = (0,1,1; 0,0,0) IS allowed at p=0 in [h1(0), h2(0)] (gives ad = 2)
+    st_p0, _, _, h1_p0, h2_p0 = build_lsh_terms_chain(2, 2, 0, 0, 1, 1)
+    idx_p0 = {s_t: i_t for i_t, s_t in enumerate(st_p0)}
+    s0_p0 = ((0, 0, 0), (0, 1, 1))
+    s2_p0 = ((0, 0, 1), (0, 1, 0))
+    s3_p0 = ((0, 1, 1), (0, 0, 0))
+    assert s0_p0 in idx_p0 and s2_p0 in idx_p0 and s3_p0 in idx_p0
+    c_p0 = comm(h1_p0[0], h2_p0[0])
+    c_p0_val = float(c_p0[idx_p0[s0_p0], idx_p0[s3_p0]])
+    assert abs(c_p0_val - 2.0) < 1e-12
+    # And p = Lambda = 2 gives bc = 2/3
+    st_pL, _, _, h1_pL, h2_pL = build_lsh_terms_chain(2, 2, 2, 2, 1, 1)
+    idx_pL = {s_t: i_t for i_t, s_t in enumerate(st_pL)}
+    c_pL_val = float(comm(h1_pL[0], h2_pL[0])[idx_pL[((2, 0, 0), (2, 1, 1))], idx_pL[((2, 1, 1), (2, 0, 0))]])
+    assert abs(abs(c_pL_val) - 2.0 / 3.0) < 1e-12
+
+    # (ii) Exact mixed-channel [h1(0), h2(1)] formula incl. L_0=0, site r=(0,1,0), and Case-2 cancellation
+    mixed_L0_0_010_vals = []
+    for L0_m in range(4):
+        for ni0_m in (0, 1):
+            for no2_m in (0, 1):
+                nl2_m = L0_m + no2_m
+                st_m, _, _, h1_m, h2_m = build_lsh_terms_chain(3, L0_m + 2, L0_m + ni0_m, nl2_m, ni0_m + 1, 1 + no2_m)
+                im = {s_t: i_t for i_t, s_t in enumerate(st_m)}
+                s_in = ((L0_m, ni0_m, 0), (L0_m, 0, 1), (nl2_m, 1, no2_m))
+                s_out = ((L0_m + ni0_m, ni0_m, 1), (L0_m, 1, 0), (L0_m, 0, no2_m))
+                val_m = float(comm(h1_m[0], h2_m[1])[im[s_out], im[s_in]])
+                pred_m = math.sqrt((L0_m + 2 - ni0_m) * (L0_m + 2 - no2_m)) / ((L0_m + 1) * (L0_m + 2))
+                assert abs(val_m - pred_m) < 1e-12, f"Mixed mismatch L0={L0_m} ni0={ni0_m} no2={no2_m}: {val_m} vs {pred_m}"
+                if L0_m == 0 and ni0_m == 1:
+                    mixed_L0_0_010_vals.append(val_m)
+                # Case-2 cancellation: (no(r+1)=1, ni(r+1)=1)
+                for Lam_c in (L0_m + 1, L0_m + 2):
+                    st_c, _, _, h1_c, h2_c = build_lsh_terms_chain(3, Lam_c, L0_m + ni0_m, L0_m + no2_m, ni0_m + 1, 1 + no2_m)
+                    ic = {s_t: i_t for i_t, s_t in enumerate(st_c)}
+                    sc_in = ((L0_m, ni0_m, 0), (L0_m, 1, 1), (L0_m, 0, no2_m))
+                    sc_out = ((L0_m + ni0_m, ni0_m, 1), (L0_m + 1, 0, 0), (L0_m + no2_m, 1, no2_m))
+                    assert abs(float(comm(h1_c[0], h2_c[1])[ic[sc_out], ic[sc_in]])) < 1e-12
+    assert abs(mixed_L0_0_010_vals[0] - 1.0 / math.sqrt(2)) < 1e-12 and abs(mixed_L0_0_010_vals[1] - 0.5) < 1e-12
 
     # 4-site exhaustive for Lam=1..2 (plus Lam=3 boundary check)
     for Lam in (1, 2):
@@ -945,8 +1227,16 @@ def check_theorem1() -> dict:
     assert max_IIE_r <= 1.0 + tol and max_I1IE_r <= 1.0 + tol
     assert max_MI <= 4.0 + tol and max_MMI <= 8.0 + tol and max_IIM <= 8.0 + tol and max_I1IM <= 4.0 + tol
     assert max_I1h1 <= math.sqrt(2) + tol
+    assert max_h1h1 <= math.sqrt(2) + tol and max_h2h2 <= math.sqrt(2) + tol
+    assert max_h1h2_adj <= 1.0 + tol and max_h2h1_adj <= 1.0 + tol
     assert max_Bp <= math.sqrt(2) + tol
 
+    print(f"  color-link swap counterex: ||M||={nM_swap:.1f}, ||M^Tc||={nMTc_swap:.1f}, ||B||={nB_swap:.1f} (n=2: {nB_swap_n2:.6f}, n=3: {nB_swap_n3:.1f}), ||B+B^d||={nH_swap:.1f}")
+    print(f"  proj SU(2) V_r (Lam=1..3): max ||V||={max_V_nrm:.8f}, ||V^Tc||={max_VTc_nrm:.8f}, ||B||={max_VB_nrm:.8f}, ||B+B^d||={max_VH_nrm:.8f}")
+    print(f"  proj SU(2) V_0 V_1 (Lam=1): ||V0V1||={nP:.8f}, ||(V0V1)^Tc||={nPTc:.8f}, ||B||={nPB:.8f}, ||B+-B^d||=({nPHp:.8f},{nPHm:.8f})")
+    print(f"  random partial-transpose check (60 trials): max ||B||={max_rand_B:.6f} <= sqrt(2), max ||B+zB^d||={max_rand_H:.6f} <= 2")
+    print(f"  split-bond checks: s3(p=0) [h1,h2]={c_p0_val:+.6f} (p=Lam: {c_pL_val:+.6f}); L0=0,(0,1,0) [h1,h2']=({mixed_L0_0_010_vals[0]:.6f},{mixed_L0_0_010_vals[1]:.6f}); Case-2 cancel OK")
+    print(f"  adj split norms: [h1,h1']={max_h1h1:.8f}, [h2,h2']={max_h2h2:.8f} (<=sqrt(2)), [h1,h2']={max_h1h2_adj:.8f}, [h2,h1']={max_h2h1_adj:.8f} (<=1)")
     print(f"  delta_NL values: {sorted(max_dNL)}")
     print(f"  max ||hI||/x={max_hI:.8f} (bound 2), ||h1||/x={max_h1:.8f} (sqrt(2)), ||B_+||/x={max_Bp:.8f} (sqrt(2)), ||[h1,h2]||/x^2={max_c12:.8f} (2)")
     print(f"  max ||[hI0,hI1]||/x^2={max_c01:.8f} (2), ||[hI0,[hI0,hI1]]||/x^3={max_c001:.8f} (2), ||[hI0+hI2,[hI0+hI2,hI1]]||/x^3={max_cA:.8f} (8)")
@@ -955,6 +1245,7 @@ def check_theorem1() -> dict:
     return {
         "ks2_diff": ks2_diff,
         "ks4_diff": ks4_diff,
+        "swap_counterex_norm": nB_swap,
         "max_hI": max_hI,
         "max_c01": max_c01,
         "max_cA": max_cA,
@@ -1090,21 +1381,61 @@ def check_theorem3() -> dict:
             elif tt in (0.1, 0.2):
                 print(f"  N={Ns} vs {Nl} (ell={ell}, x={x}, m/g={mg}, tt={tt:.2f}): |dE^2|={diff:.4e} <= {bnd_str}")
 
-    # Certified minimum buffer ell_min for ||O||=1, eps=1e-3, 1e-6 as ga -> 0 (note 8 x tt = 4 gt / ga!)
+    # Certified joint large-order / large-argument Bessel I_ell(z) threshold:
+    # F(alpha) = sqrt(alpha^2 + 1) - alpha * arsinh(alpha) = 0 => c_* = 4*alpha_* ~ 6.035518
+    a_star, b_star, c_star = arb_bessel_threshold()
+    _, _, a_star_str = arb_enclosure(a_star, 9)
+    _, _, b_star_str = arb_enclosure(b_star, 9)
+    _, _, c_star_str = arb_enclosure(c_star, 9)
+    two_e = flint.arb(2) * flint.arb(1).exp()
+    assert c_star.lower() > two_e.upper()
+    print(f"  I_ell(z) threshold: alpha_*={a_star_str}, beta_*={b_star_str}, c_*=4*alpha_*={c_star_str} (> 2e)")
+
+    # Demonstrate failure of the incorrect 2e buffer at gt=8.0, ga=0.10 (z=320, ell=435)
+    z_fail = flint.arb(320)
+    b_435 = z_fail * arb_bessel_i(435, z_fail)
+    assert b_435.lower() > flint.arb(10) ** 23
+    _, _, b_435_str = arb_enclosure(b_435, 7)
+    print(f"  2e-buffer counterex (gt=8.0, ga=0.10, z=320, ell=435, ||O||=1): z*I_435(320)={b_435_str} (> 1e23)")
+
+    # Certified minimum buffer ell_min for ||O||=1 and cutoff-dependent ||h_{E,Lambda}||=Lambda(Lambda+2)/4
+    # (using Theorem 2's N=128 Lambda_min), plus global Chernoff/concavity sufficient ell_suf
     buf_table = []
     for (gt, ga_inv, eps_pow) in [(1.0, 4, 3), (1.0, 4, 6), (8.0, 4, 3), (8.0, 10, 3), (8.0, 10, 6)]:
         x = ga_inv * ga_inv
         tt_a = arb_from_frac(round(gt * 100), 100) / (flint.arb(2) * flint.arb(ga_inv))
         z = flint.arb(8 * x) * tt_a  # = 4 * gt / ga
         eps_a = flint.arb(10) ** (-eps_pow)
-        ell_m = max(1, int(float(z.mid()) // 2))
-        while (flint.arb(8) * flint.arb(x) * tt_a * arb_bessel_i(ell_m, z)).upper() > eps_a.lower():
+        ell_m = max(1, int(float((a_star * z).mid())) - 2)
+        while (z * arb_bessel_i(ell_m, z)).upper() > eps_a.lower():
             ell_m += 1
+        # Verify global Chernoff bound I_ell(z) <= exp(z*F(ell/z)) and concavity margin
+        ch_m = z * (z * arb_bessel_debye_F(flint.arb(ell_m) / z)).exp()
+        assert (z * arb_bessel_i(ell_m, z)).upper() <= ch_m.upper()
+        ell_suf = int(math.ceil(arb_upper_float(a_star * z + (z / eps_a).log() / b_star)))
+        assert ell_m <= ell_suf
+        assert (z * arb_bessel_i(ell_suf, z)).upper() <= eps_a.lower()
+        # Cutoff-dependent observable norm ||h_{E,Lambda}|| = Lambda(Lambda+2)/4 at N=128 Thm 2 Lambda_min
+        lam_128 = 1
+        while arb_duhamel_trunc_bound(128, lam_128, 0, flint.arb(x), tt_a).upper() > eps_a.lower():
+            lam_128 += 1
+        norm_E = flint.arb(lam_128) * flint.arb(lam_128 + 2) / flint.arb(4)
+        ell_E = ell_m
+        while (z * norm_E * arb_bessel_i(ell_E, z)).upper() > eps_a.lower():
+            ell_E += 1
+        ell_E_suf = int(math.ceil(arb_upper_float(a_star * z + (z * norm_E / eps_a).log() / b_star)))
+        assert ell_E <= ell_E_suf
+        assert (z * norm_E * arb_bessel_i(ell_E_suf, z)).upper() <= eps_a.lower()
         gL_buf = float(ell_m) / float(ga_inv)
-        buf_table.append((gt, 1.0 / ga_inv, f"1e-{eps_pow}", ell_m, gL_buf))
-        print(f"  ell_min(gt={gt:3.1f}, ga={1/ga_inv:4.2f}, eps=1e-{eps_pow}): ell={ell_m:3d}, gL_buf={gL_buf:.3f} (ratio gL_buf/gt={gL_buf/gt:.3f})")
+        gL_E = float(ell_E) / float(ga_inv)
+        buf_table.append((gt, 1.0 / ga_inv, f"1e-{eps_pow}", ell_m, gL_buf, ell_suf, lam_128, ell_E, gL_E, ell_E_suf))
+        print(
+            f"  ell_min(gt={gt:3.1f}, ga={1/ga_inv:4.2f}, eps=1e-{eps_pow}): "
+            f"||O||=1 -> ell={ell_m:3d} (gL/gt={gL_buf/gt:.3f}, suf={ell_suf:3d}) | "
+            f"||h_E||(Lam={lam_128:3d}) -> ell={ell_E:3d} (gL/gt={gL_E/gt:.3f}, suf={ell_E_suf:3d})"
+        )
 
-    return {"checked_cases": n_cases, "sample_rows": sample_rows, "buf_table": buf_table}
+    return {"checked_cases": n_cases, "sample_rows": sample_rows, "buf_table": buf_table, "bessel_c_star": float(c_star.mid())}
 
 
 # ---------------------------------------------------------------------------
@@ -1120,7 +1451,76 @@ def trotter_eo_2nd_dense(HE_d: np.ndarray, HM_d: np.ndarray, HIe: np.ndarray, HI
 
 
 def check_theorem4() -> dict:
-    print("\n=== CHECK 5: THEOREM 4 (EVEN-ODD 2ND-ORDER TROTTER BOUNDS VS DSS23) ===")
+    print("\n=== CHECK 5: THEOREM 4 (EVEN-ODD 2ND-ORDER TROTTER BOUNDS; DISTINCT-TRUNCATION/ALGO DSS23 EST.) ===")
+    # 5a. Distinct truncation spaces: loop cutoff n_l <= Lam_nl vs link cutoff N_L <= Lam
+    loop_link_counts = {}
+    for N_c in (4, 6, 8):
+        for Lam_nl in range(0, N_c // 2):
+            s_lp = set(lsh_basis_loop(N_c, Lam_nl))
+            s_lk = set(lsh_basis(N_c, Lam_nl + 1))
+            assert s_lp.issubset(s_lk)
+            if Lam_nl + 1 <= N_c // 2 - 1:
+                assert len(s_lp) < len(s_lk)
+                s_lp_hi = set(lsh_basis_loop(N_c, Lam_nl + 1))
+                assert s_lk.issubset(s_lp_hi) and len(s_lk) < len(s_lp_hi)
+            loop_link_counts[(N_c, Lam_nl)] = (len(s_lp), len(s_lk))
+    assert loop_link_counts[(4, 0)] == (13, 19)
+    print(
+        f"  Cutoff mismatch (Q=N,q=0,l0=0): "
+        f"N=4 (loop0={loop_link_counts[(4,0)][0]}, link1={loop_link_counts[(4,0)][1]}, loop1={len(lsh_basis_loop(4,1))}); "
+        f"N=6 (loop0={loop_link_counts[(6,0)][0]}, link1={loop_link_counts[(6,0)][1]}, loop1={loop_link_counts[(6,1)][0]}, link2={loop_link_counts[(6,1)][1]}); "
+        f"N=8 (loop1={loop_link_counts[(8,1)][0]}, link2={loop_link_counts[(8,1)][1]}, loop2={loop_link_counts[(8,2)][0]}, link3={loop_link_counts[(8,2)][1]})"
+    )
+    # Mixed-channel obstruction on 3-site loop-cutoff subspace: ||[h1(0), h2(1)]|| = 2, 3/2, 4/3 > 1
+    obs_vals = []
+    for Lam_nl in (0, 1, 2):
+        Lam_c = Lam_nl + 1
+        mx_lp = 0.0
+        for NR0_c in range(Lam_c + 1):
+            for NL2_c in range(Lam_c + 1):
+                for NI_c in range(4):
+                    for NO_c in range(4):
+                        st_c, _, _, h1_c, h2_c = build_lsh_terms_chain(3, Lam_c, NR0_c, NL2_c, NI_c, NO_c)
+                        keep_c = [i_c for i_c, sc in enumerate(st_c) if all(site[0] <= Lam_nl for site in sc)]
+                        if not keep_c:
+                            continue
+                        h10_lp = h1_c[0][np.ix_(keep_c, keep_c)]
+                        h21_lp = h2_c[1][np.ix_(keep_c, keep_c)]
+                        mx_lp = max(mx_lp, float(np.linalg.norm(comm(h10_lp, h21_lp), 2)))
+        assert abs(mx_lp - (Lam_nl + 2.0) / (Lam_nl + 1.0)) < 1e-11
+        obs_vals.append(mx_lp)
+    print(f"  Loop-cutoff ||[h1(0),h2(1)]|| obstruction (3-site, Lam_nl=0,1,2): {obs_vals[0]:.4f}, {obs_vals[1]:.4f}, {obs_vals[2]:.4f} (> 1; Thm 1(b.3) requires link cutoff)")
+
+    # Direct V_2^{DSS} sequential check on N=4 loop(0) (13 states) vs link(1) (19 states)
+    _, hE_l0, hM_l0, h1_l0, h2_l0 = build_loop_N_terms(4, 0)
+    x_d, mu_d, tt_d, s_d = 1.0, 1.0, 0.2, 10
+    dt_d = tt_d / s_d
+    Uex_l0 = expm(-1j * tt_d * (sum(hE_l0) + mu_d * sum(hM_l0) + x_d * (sum(h1_l0) + sum(h2_l0))))
+
+    def _v1_dss(hE_l, hM_l, h1_l, h2_l, tau):
+        U_m = np.eye(hE_l[0].shape[0], dtype=np.complex128)
+        for r_i in range(len(hE_l)):
+            U_m = U_m @ expm(-1j * tau * (hE_l[r_i] + mu_d * hM_l[r_i]))
+            U_m = U_m @ expm(-1j * tau * x_d * h1_l[r_i])
+            U_m = U_m @ expm(-1j * tau * x_d * h2_l[r_i])
+        return U_m @ expm(-1j * tau * mu_d * hM_l[-1])
+
+    V1_a = _v1_dss(hE_l0, hM_l0, h1_l0, h2_l0, 0.5 * dt_d)
+    V1_b = _v1_dss(hE_l0, hM_l0, h1_l0, h2_l0, -0.5 * dt_d)
+    err_dss_l0 = float(np.linalg.norm(np.linalg.matrix_power(V1_a @ V1_b.conj().T, s_d) - Uex_l0, 2))
+    bnd_dss_l0_a = flint.arb(4) * ((arb_from_frac(1, 5) ** 3) / flint.arb(100)) * rho_DSS23(flint.arb(1), 0, flint.arb(1))
+    assert err_dss_l0 <= arb_upper_float(bnd_dss_l0_a)
+    _, hE_k1, hM_k1, h1_k1, h2_k1 = build_lsh_terms_chain(4, 1, 0, 0, 2, 2)
+    Uex_k1 = expm(-1j * tt_d * (sum(hE_k1) + mu_d * sum(hM_k1) + x_d * (sum(h1_k1) + sum(h2_k1))))
+    V1_ka = _v1_dss(hE_k1, hM_k1, h1_k1, h2_k1, 0.5 * dt_d)
+    V1_kb = _v1_dss(hE_k1, hM_k1, h1_k1, h2_k1, -0.5 * dt_d)
+    err_dss_k1 = float(np.linalg.norm(np.linalg.matrix_power(V1_ka @ V1_kb.conj().T, s_d) - Uex_k1, 2))
+    Ae1_k = x_d * (h1_k1[0] + h1_k1[2]); Ae2_k = x_d * (h2_k1[0] + h2_k1[2])
+    Ao1_k = x_d * h1_k1[1]; Ao2_k = x_d * h2_k1[1]; H0_k = sum(hE_k1) + mu_d * sum(hM_k1)
+    V_sp_k = expm(-0.5j * dt_d * H0_k) @ expm(-0.5j * dt_d * Ae1_k) @ expm(-0.5j * dt_d * Ae2_k) @ expm(-0.5j * dt_d * Ao1_k) @ expm(-1j * dt_d * Ao2_k) @ expm(-0.5j * dt_d * Ao1_k) @ expm(-0.5j * dt_d * Ae2_k) @ expm(-0.5j * dt_d * Ae1_k) @ expm(-0.5j * dt_d * H0_k)
+    err_sp_k1 = float(np.linalg.norm(np.linalg.matrix_power(V_sp_k, s_d) - Uex_k1, 2))
+    print(f"  N=4 V2_DSS(loop0,d=13): act={err_dss_l0:.4e} <= DSS23={arb_enclosure(bnd_dss_l0_a, 6)[2]} | link1(d=19): V2_DSS={err_dss_k1:.4e}, V2_eo_split={err_sp_k1:.4e}")
+
     exact_checks = []
     for (N, Lam, x, mg, tt_num, tt_den, s) in [
         (4, 1, 1.0, 0.5, 1, 5, 10),
@@ -1148,7 +1548,7 @@ def check_theorem4() -> dict:
         ratio_act = float((bnd_eo_a / flint.arb(err_act)).mid())
         ratio_dss = float((bnd_dss_a / bnd_eo_a).mid())
         exact_checks.append((N, Lam, x, mg, err_act, eo_s, dss_s, ratio_act, ratio_dss))
-        print(f"  N={N} Lam={Lam} x={x:.0f} m/g={mg}: act={err_act:.4e} <= Thm4={eo_s} ({ratio_act:.1f}x) | DSS23={dss_s} ({ratio_dss:.2f}x looser)")
+        print(f"  N={N} Lam={Lam} x={x:.0f} m/g={mg}: act={err_act:.4e} <= Thm4={eo_s} ({ratio_act:.1f}x) | DSS23_est(loop={max(0,Lam-1)})={dss_s} ({ratio_dss:.2f}x, distinct trunc./order)")
 
     # Directly verify Theorem 4(b) exact split V_2^{eo,split} operator error AND t3 commutator sum on N=4, 6
     for (Ns, Lams, xs, mgs, tts_n, tts_d, ss) in [(4, 2, 2.0, 0.5, 1, 5, 10), (6, 2, 2.0, 0.5, 1, 10, 10)]:
@@ -1222,7 +1622,7 @@ def check_theorem4() -> dict:
         _, _, run_s = arb_enclosure(re_un, 7)
         _, _, rsp_s = arb_enclosure(re_sp, 7)
         comp_table.append((x, Lam, mg, rd_s, run_s, rsp_s, r_un, r_sp))
-        print(f"  x={x:3d} Lam={Lam:2d} m/g={mg}: DSS23={rd_s} | Thm4a={run_s} ({r_un:.2f}x) | Thm4b={rsp_s} ({r_sp:.2f}x)")
+        print(f"  x={x:3d} Lam={Lam:2d} m/g={mg}: DSS23_est={rd_s} | Thm4a={run_s} ({r_un:.2f}x est.) | Thm4b={rsp_s} ({r_sp:.2f}x est.)")
 
     # Certified crossover check: DSS23(x, Lam-1, mu) > Thm4a(x, Lam, mu) > 0 and > Thm4b for all x >= 0.01, Lam >= 1, mu >= 0
     s2 = flint.arb(2).sqrt()
@@ -1273,9 +1673,9 @@ def check_theorem4() -> dict:
         s_dss = int(math.ceil(arb_upper_float(((tt_a ** 3) * flint.arb(N) * rho_DSS23(x_a, max(0, lam - 1), mu_a) / half_eps).sqrt())))
         assert s_un <= s_sp <= s_dss
         joint_table.append((N, x, mg, gt, f"1e-{eps_pow}", lam, s_un, s_sp, s_dss))
-        print(f"  Joint(N={N:3d}, x={x:3d}, m/g={mg}, gt={gt:4.2f}, eps=1e-{eps_pow}): Lam={lam:3d}, s_un={s_un:6d}, s_sp={s_sp:6d}, s_DSS={s_dss:6d} (gain={s_dss/s_un:.2f}x)")
+        print(f"  Joint(N={N:3d}, x={x:3d}, m/g={mg}, gt={gt:4.2f}, eps=1e-{eps_pow}): Lam={lam:3d}, s_un={s_un:6d}, s_sp={s_sp:6d}, s_DSS_est={s_dss:6d} (ratio={s_dss/s_un:.2f}x est.)")
 
-    return {"exact_checks": exact_checks, "comp_table": comp_table, "joint_table": joint_table}
+    return {"exact_checks": exact_checks, "comp_table": comp_table, "joint_table": joint_table, "loop_link_counts": loop_link_counts}
 
 
 # ---------------------------------------------------------------------------
@@ -1455,11 +1855,15 @@ def main() -> int:
         "toy_exact_bs_fraction": r1["exact_bound_state_fraction"],
         "ks2_max_eig_diff": round(r2["ks2_diff"], 16),
         "ks4_max_eig_diff": round(r2["ks4_diff"], 16),
+        "swap_counterex_norm": round(r2["swap_counterex_norm"], 6),
         "thm2_cases_passed": r3["checked_cases"],
         "thm3_cases_passed": r4["checked_cases"],
+        "bessel_c_star": round(r4["bessel_c_star"], 6),
         "thm4_exact_cases_passed": len(r5["exact_checks"]),
-        "thm4_max_ratio_vs_dss23_x100": round(r5["comp_table"][-1][6], 4),
-        "thm4_split_ratio_vs_dss23_x100": round(r5["comp_table"][-1][7], 4),
+        "n4_loop0_dim": r5["loop_link_counts"][(4, 0)][0],
+        "n4_link1_dim": r5["loop_link_counts"][(4, 0)][1],
+        "thm4_est_ratio_vs_dss23_x100": round(r5["comp_table"][-1][6], 4),
+        "thm4_split_est_ratio_vs_dss23_x100": round(r5["comp_table"][-1][7], 4),
         "audit_2602_root_inf_full_l16": round(r6["audit_2602"][-1][3], 6),
         "audit_2602_root_inf_HIonly_l16": round(r6["audit_2602"][-1][4], 6),
     }

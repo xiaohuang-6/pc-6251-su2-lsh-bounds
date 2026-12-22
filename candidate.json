@@ -3,13 +3,18 @@
   "problem_number": 6251,
   "title": "Certified electric-flux truncation, Lieb-Robinson volume, and even-odd Suzuki-Trotter error bounds for (1+1)D SU(2) loop-string-hadron real-time evolution (with audits of arXiv:2602.18080 and exploratory proxy data)",
   "claim_type": "partial_result",
-  "which_open_part": "Establishes four certified analytical theorems plus two audits for the Hamiltonian formulation of (1+1)D SU(2) lattice gauge theory with fundamental staggered fermions in the loop-string-hadron (LSH) basis (OBC, Q=N, q=0, N_L(r) <= Lambda = 2 j_max): (1) closed-form untruncated (Weyl) and link-flux-truncated (Chebyshev) physical-sector dimensions, exact two-site operator-norm bound ||h_{I,Lambda}(r)||_op <= 2x (4x tighter than the entrywise link-norm bound 8x in Tong et al. 2022), strict Delta N_L(r) = +-1, and truncation-uniform split/mass/electric nested-commutator bounds (cross-checked against explicit SU(2) Clebsch-Gordan projection on N=2 to 2.220e-15 and N=4 to 9.243e-15); (2) exact volume- and mass-independent exponential-moment / Bessel-tail electric-flux leakage bound Phi(d, 2x t_tilde) and Duhamel Hamiltonian-truncation error bound (reducing certified Lambda_min by 2.00x-3.14x vs. the 4x-norm baseline); (3) exact 1D interaction-picture Lieb-Robinson boundary/volume error bound <= 8 x t_tilde ||O_{r_0}|| I_ell(8 x t_tilde) independent of Lambda and m/g (confirming fixed physical buffer gL_buf -> 2e gt); and (4) explicit even-odd second-order Suzuki-Trotter bounds for both unsplit (V_2^{eo}) and SVD-split (V_2^{eo,split}) product formulas plus a joint (Lambda, s) error budget, strictly beating unshifted Davoudi, Shaw & Stryker (2023) rho^{LSH}(x,Lambda,mu) in all 10 monomials, beating shifted rho^{LSH}(x,Lambda-1,mu) in all 7 leading monomials and pointwise for all x >= 0.01, Lambda >= 1, mu >= 0 (and all x > 0 for Lambda >= 3; 10.57x unsplit and 3.29x SVD-split at x=100, Lambda=10, m/g=0.5). Also audits the weak-coupling approximation in arXiv:2602.18080 (showing H_I^{approx} converges as O(1/l_i) while omitting q(r) and the local (1,0) term in H_E^{approx} omits a Theta(l_i N) confining tilt causing full-evolution root infidelity 1-sqrt(F)=0.963085, 1-F=0.998637 at N=6, l_i=16, x=16, gt=1.0) and performs a complete 8,192-row forensic audit of the exploratory Fano-Anderson toy proxy dataset. Does NOT perform a dynamical ga -> 0, gL -> inf continuum extrapolation of string-breaking observables or execute on quantum hardware.",
+  "which_open_part": "Establishes four certified analytical theorems plus two audits for the Hamiltonian formulation of (1+1)D SU(2) lattice gauge theory with fundamental staggered fermions in the loop-string-hadron (LSH) basis (OBC, Q=N, q=0, N_L(r) <= Lambda = 2 j_max): (1) closed-form untruncated (Weyl) and link-flux-truncated (Chebyshev) physical-sector dimensions, exact two-site operator-norm bound ||h_{I,Lambda}(r)||_op <= 2x via a partial-transpose hopping lemma valid for projected SU(2) link matrices V_r and distinct-link products V_r V_{r+1} (4x tighter than the entrywise link-norm bound 8x in Tong et al. 2022), strict Delta N_L(r) = +-1, and complete truncation-uniform split/mass/electric nested-commutator bounds incl. s_3 at p=0 and L_0=0,(n_l,n_i,n_o)_r=(0,1,0) (cross-checked against explicit SU(2) Clebsch-Gordan projection on N=2 to 2.220e-15 and N=4 to 9.243e-15); (2) exact volume- and mass-independent exponential-moment / Bessel-tail electric-flux leakage bound Phi(d, 2x t_tilde) and Duhamel Hamiltonian-truncation error bound (reducing certified Lambda_min by 2.00x-3.14x vs. the 4x-norm baseline); (3) exact 1D interaction-picture Lieb-Robinson boundary/volume error bound <= 8 x t_tilde ||O_{r_0}|| I_ell(8 x t_tilde) whose prefactor is independent of Lambda and m/g (with any cutoff dependence entering through ||O_{r_0}||, e.g., ||h_{E,Lambda}||=Lambda(Lambda+2)/4), giving true Debye/Chernoff asymptotic buffer threshold c_* = 4 alpha_* in [6.03551824, 6.03551825] and sufficient margin ell_suf = ceil(alpha_* z + beta_*^{-1} ln(z ||O|| / eps)); and (4) explicit even-odd second-order Suzuki-Trotter bounds for both unsplit (V_2^{eo}) and SVD-split (V_2^{eo,split}) product formulas on the link-cutoff Hamiltonian plus a certified joint (Lambda, s) error budget. Comparisons against Davoudi, Shaw & Stryker (2023) published rho^{LSH} are explicitly identified as cross-truncation, cross-algorithm estimates (loop cutoff n_l <= Lambda_nl and sequential V_2^{DSS} vs. link cutoff N_L <= Lambda and even-odd V_2^{eo}/V_2^{eo,split}; at N=4, Q=4, q=0, loop(0)=13 vs. link(1)=19). Also audits the weak-coupling approximation in arXiv:2602.18080 (showing H_I^{approx} converges as O(1/l_i) while omitting q(r) and the local (1,0) term in H_E^{approx} omits a Theta(l_i N) confining tilt causing full-evolution root infidelity 1-sqrt(F)=0.963085, 1-F=0.998637 at N=6, l_i=16, x=16, gt=1.0) and performs a complete 8,192-row forensic audit of the exploratory Fano-Anderson toy proxy dataset. Does NOT perform a dynamical ga -> 0, gL -> inf continuum extrapolation of string-breaking observables or execute on quantum hardware.",
   "main_results": {
     "theorem1_algebra_and_dimensions": {
       "exact_dimensions_verified_N": [2, 4, 6, 8, 10],
       "exact_dimensions_untruncated": {"2": 3, "4": 20, "6": 175, "8": 1764, "10": 19404},
       "ks_lsh_N2_max_eig_diff": 2.220e-15,
       "ks_lsh_N4_cg_max_eig_diff": 9.243e-15,
+      "color_link_swap_counterex_norm": 2.0,
+      "color_link_swap_MTc_norm": 2.0,
+      "proj_su2_link_and_product_max_norms": {"V": 1.0, "VTc": 1.0, "V0V1": 1.0, "V0V1_Tc": 1.0},
+      "s3_p0_comm_h1_h2": 2.0,
+      "mixed_L0_0_site_r_010_vals": [0.707107, 0.5],
       "delta_NL_allowed": [-1, 1],
       "max_hI_over_x": 2.0,
       "max_h_split_over_x": 1.41421356,
@@ -31,29 +36,40 @@
     },
     "theorem3_lieb_robinson": {
       "cases_passed": 13,
-      "asymptotic_physical_buffer_ratio": "2e ~ 5.437",
+      "asymptotic_physical_buffer_ratio": "[6.03551824, 6.03551825]",
+      "alpha_star": "[1.50887956, 1.50887957]",
+      "beta_star": "[1.19967864, 1.19967865]",
+      "counterex_2e_gt8_ga010_ell435": "[6.132906e+24, 6.132907e+24]",
+      "cutoff_dependence_note": "Prefactor 8 x t_tilde I_ell(8 x t_tilde) is independent of Lambda and m/g; full bound depends on Lambda iff ||O_{r_0}|| does (e.g., ||h_{E,Lambda}|| = Lambda(Lambda+2)/4).",
       "certified_buffers": [
-        {"gt": 1.0, "ga": 0.25, "eps": "1e-3", "ell_min": 30, "gL_buf": 7.5},
-        {"gt": 1.0, "ga": 0.25, "eps": "1e-6", "ell_min": 35, "gL_buf": 8.75},
-        {"gt": 8.0, "ga": 0.25, "eps": "1e-3", "ell_min": 200, "gL_buf": 50.0},
-        {"gt": 8.0, "ga": 0.10, "eps": "1e-3", "ell_min": 490, "gL_buf": 49.0},
-        {"gt": 8.0, "ga": 0.10, "eps": "1e-6", "ell_min": 496, "gL_buf": 49.6}
+        {"gt": 1.0, "ga": 0.25, "eps": "1e-3", "ell_min_norm1": 30, "gL_buf_norm1": 7.5, "ell_suf_norm1": 33, "Lam_128": 13, "ell_min_hE": 33, "ell_suf_hE": 36},
+        {"gt": 1.0, "ga": 0.25, "eps": "1e-6", "ell_min_norm1": 35, "gL_buf_norm1": 8.75, "ell_suf_norm1": 38, "Lam_128": 16, "ell_min_hE": 38, "ell_suf_hE": 42},
+        {"gt": 8.0, "ga": 0.25, "eps": "1e-3", "ell_min_norm1": 200, "gL_buf_norm1": 50.0, "ell_suf_norm1": 203, "Lam_128": 50, "ell_min_hE": 206, "ell_suf_hE": 209},
+        {"gt": 8.0, "ga": 0.10, "eps": "1e-3", "ell_min_norm1": 490, "gL_buf_norm1": 49.0, "ell_suf_norm1": 494, "Lam_128": 104, "ell_min_hE": 497, "ell_suf_hE": 501},
+        {"gt": 8.0, "ga": 0.10, "eps": "1e-6", "ell_min_norm1": 496, "gL_buf_norm1": 49.6, "ell_suf_norm1": 500, "Lam_128": 113, "ell_min_hE": 503, "ell_suf_hE": 506}
       ]
     },
     "theorem4_even_odd_trotter": {
       "exact_matrix_exp_cases_passed": 5,
+      "dss23_comparison_status": "cross_truncation_cross_algorithm_estimate",
+      "truncation_state_counts_Q_eq_N_q0": {
+        "N4": {"loop0": 13, "link1": 19, "loop1": 20, "link2": 20},
+        "N6": {"loop0": 63, "link1": 141, "loop1": 164, "link2": 174, "loop2": 175},
+        "N8": {"loop1": 1438, "link2": 1702, "loop2": 1749, "link3": 1763}
+      },
+      "loop_cutoff_mixed_comm_obstruction_3site": {"Lam_nl_0": 2.0, "Lam_nl_1": 1.5, "Lam_nl_2": 1.333333},
       "per_site_comparison_x100_Lam10_mg05": {
-        "DSS23": "[2.320803e+7, 2.320804e+7]",
+        "DSS23_est": "[2.320803e+7, 2.320804e+7]",
         "Thm4a_unsplit": "[2.195418e+6, 2.195419e+6]",
         "Thm4b_split": "[7.064285e+6, 7.064286e+6]",
-        "gain_unsplit_vs_DSS23": 10.5711,
-        "gain_split_vs_DSS23": 3.2853
+        "est_ratio_unsplit_vs_DSS23": 10.5711,
+        "est_ratio_split_vs_DSS23": 3.2853
       },
       "joint_error_budgets": [
-        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-2", "Lambda": 7, "s_un": 81, "s_sp": 131, "s_DSS": 248},
-        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-3", "Lambda": 8, "s_un": 261, "s_sp": 418, "s_DSS": 789},
-        {"N": 60, "x": 100, "mg": 1.0, "gt": 0.75, "eps": "1e-2", "Lambda": 17, "s_un": 1202, "s_sp": 2139, "s_DSS": 3914},
-        {"N": 128, "x": 16, "mg": 0.2, "gt": 8.0, "eps": "1e-2", "Lambda": 48, "s_un": 20128, "s_sp": 30323, "s_DSS": 55523}
+        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-2", "Lambda": 7, "s_un": 81, "s_sp": 131, "s_DSS_est": 248},
+        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-3", "Lambda": 8, "s_un": 261, "s_sp": 418, "s_DSS_est": 789},
+        {"N": 60, "x": 100, "mg": 1.0, "gt": 0.75, "eps": "1e-2", "Lambda": 17, "s_un": 1202, "s_sp": 2139, "s_DSS_est": 3914},
+        {"N": 128, "x": 16, "mg": 0.2, "gt": 8.0, "eps": "1e-2", "Lambda": 48, "s_un": 20128, "s_sp": 30323, "s_DSS_est": 55523}
       ]
     },
     "audit_2602_18080": {
