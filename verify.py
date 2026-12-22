@@ -2,21 +2,35 @@
 """Self-contained certified verifier for PC-006251 partial result.
 
 Verifies:
-  1. Complete forensic audit of the sanitized 4-task (8,192-row) exploratory
-     Fano-Anderson / Friedrichs-Lee toy proxy bundle (audited_data.json.gz).
-  2. Theorem 1: Exact (1+1)D SU(2) LSH physical-sector dimensions (untruncated
-     and j <= Lambda/2 truncated), exact N=2 and N=4 Kogut-Susskind <-> LSH
-     spectral equivalence, exact single-bond and nested commutator norms.
+  1. Complete forensic audit (incl. full 8,192-row exact diagonalization) of
+     the sanitized 4-task exploratory Fano-Anderson / Friedrichs-Lee toy proxy
+     bundle (audited_data.json.gz), distinguishing the 817 semi-infinite labels
+     (|g| > 2 - k^2) from the 811 finite-chain out-of-band states
+     (|g| > 2 - k^2*(L-1)/L).
+  2. Theorem 1: Exact (1+1)D SU(2) LSH physical-sector dimensions (cross-checked
+     against Banuls et al. 2017 App. A total counts and Davoudi-Raychowdhury-
+     Shaw 2021 Table 5 count 19,404 at N=10, Q=10, q=0), exact N/2 sector
+     ceiling, exact N=2 and N=4 Kogut-Susskind <-> LSH spectral equivalence,
+     exact single-bond and nested commutator norms, and electric-norm upper
+     bound Lambda(Lambda+2)/4.
   3. Theorem 2: Certified outward-rounded exponential-moment / Bessel-tail
      electric-flux truncation bounds Phi(d, rho) and Duhamel error bounds vs
-     exact (1+1)D SU(2) LSH real-time dynamics and Tong et al. (2022).
+     exact (1+1)D SU(2) LSH real-time dynamics, plus evaluations of our
+     sufficient formula with 2x vs 8x (4x-norm) hopping norms and exact N/2
+     sector ceiling.
   4. Theorem 3: Certified 1D interaction-picture Lieb-Robinson boundary/volume
-     error bounds vs exact N=6 vs N=10 and N=4 vs N=8 dynamics.
+     error bounds vs exact N=6 vs N=10 and N=4 vs N=8 dynamics, Debye/Chernoff
+     threshold c_* = 4*alpha_* of the Bessel majorant (alpha_* = X_0 of Wang &
+     Hazzard 2020 Eq. (49)), and cutoff-dependent observable norm bounds.
   5. Theorem 4: Certified even-odd second-order Suzuki-Trotter bounds (unsplit
-     and split SVD-compatible) vs exact matrix exponentials and Davoudi-Shaw-
-     Stryker (2023) rho^LSH, plus joint (Lambda, s) error budgets.
-  6. Audit of the weak-coupling approximation in arXiv:2602.18080 and exact
-     N=6,8 vacuum flux and N=8 string-breaking quench benchmarks.
+     and split SVD-compatible) vs exact matrix exponentials and cross-
+     truncation / cross-algorithm estimates vs Davoudi-Shaw-Stryker (2023)
+     rho^LSH, plus joint (Lambda, s) error budgets (noting exact N/2 ceiling).
+  6. Audit of the weak-coupling approximation in arXiv:2602.18080 (worst-case
+     Theta((l_i+1)N^2) linear-tilt scaling, fixed x=16 scan, Fig. 5 regime
+     x=100, l_i=12, tau<=0.0285, and joint scaling x=l_i^2 per arXiv:2009.13969
+     Eqs. (82)-(84)) and exact N=6,8 vacuum flux and N=8 string-breaking quench
+     benchmarks.
 
 All rigorous numerical enclosures use python-flint Arb balls converted strictly
 outward via exact arf.man_exp() and Decimal ROUND_FLOOR / ROUND_CEILING.
@@ -35,7 +49,7 @@ from math import comb
 
 import flint
 import numpy as np
-from scipy.linalg import eigh, expm
+from scipy.linalg import eigh, eigh_tridiagonal, expm
 from scipy.sparse import csr_matrix, diags
 from scipy.sparse.linalg import eigsh, expm_multiply
 from sympy import Rational
@@ -619,11 +633,24 @@ def check_toy_audit() -> dict:
         "time_error", "norm_error",
     ]
     total_rows = 0
-    total_bs = 0
-    max_ratio = 0.0
+    total_semi = 0
+    total_fin = 0
+    max_p_diff = 0.0
+    max_ratio_1e10 = 0.0
+    max_ratio_1e6 = 0.0
+    max_ratio_1e5 = 0.0
+    max_ratio_1e10_loc = (-1, -1, 0.0, 0.0)
     max_sep_diff = 0.0
-    max_bs_err = 0.0
+    max_sep_loc = (-1, -1)
+    max_bs_err_fin = 0.0
+    max_bs_err_deep = 0.0
+    n_deep = 0
     max_edge_pop = 0.0
+    sel_max_ratio = 0.0
+    sel_max_sep_diff = 0.0
+    sel_max_bs_err = 0.0
+    sel_max_edge_pop = 0.0
+    semi_only_rows = 0
     task_stats = []
 
     for t, td in enumerate(payload["tasks"]):
@@ -644,61 +671,107 @@ def check_toy_audit() -> dict:
         assert np.all(arr[:, 6] >= (1.0 - arr[:, 3]) - 1e-10)
         assert np.all(arr[:, 8] <= 1e-12)
 
-        bs_mask = np.abs(arr[:, 1]) > (2.0 - arr[:, 2] ** 2)
-        n_bs = int(bs_mask.sum())
-        total_bs += n_bs
+        semi_mask = np.abs(arr[:, 1]) > (2.0 - arr[:, 2] ** 2)
+        fin_mask = np.abs(arr[:, 1]) > (2.0 - (arr[:, 2] ** 2) * (L - 1.0) / L)
+        assert np.all(fin_mask <= semi_mask)
+        n_semi = int(semi_mask.sum())
+        n_fin = int(fin_mask.sum())
+        total_semi += n_semi
+        total_fin += n_fin
         total_rows += len(arr)
 
-        # Verify exact ED on 6 representative rows per task (24 rows total)
-        H = np.zeros((L, L))
-        for j in range(1, L - 1):
-            H[j, j + 1] = H[j + 1, j] = -1.0
-        idxs = [0, 1, 2, int(np.argmax(arr[:, 7])), int(np.argmax(arr[:, 3])), int(np.argmin(arr[:, 3]))]
-        for idx_i in idxs:
+        # Exact diagonalization over ALL 2,048 rows per task (8,192 rows total),
+        # while also tracking the 6 representative rows per task (24 total).
+        sel_set = {0, 1, 2, int(np.argmax(arr[:, 7])), int(np.argmax(arr[:, 3])), int(np.argmin(arr[:, 3]))}
+        idx_arr = np.arange(L, dtype=np.float64)
+        d_tri = np.zeros(L)
+        e_tri = np.full(L - 1, -1.0)
+        for idx_i in range(len(arr)):
             _, g, k, p_sol, sep_sol, _, _, terr, _ = arr[idx_i]
-            H[0, 0] = g
-            H[0, 1] = H[1, 0] = -k
-            ev, ec = eigh(H)
+            d_tri[0] = g
+            e_tri[0] = -k
+            ev, ec = eigh_tridiagonal(d_tri, e_tri)
             c0 = ec[0, :]
             psi = ec @ (c0 * np.exp(-1j * ev * T))
             pr = np.abs(psi) ** 2
             p_ed = float(pr[0])
-            sep_ed = float(np.sum(np.arange(L) * pr) / max(1e-14, 1.0 - p_ed))
-            max_edge_pop = max(max_edge_pop, float(pr[-1]))
+            sep_ed = float(np.sum(idx_arr * pr) / max(1e-14, 1.0 - p_ed))
+            ep = float(pr[-1])
+            max_edge_pop = max(max_edge_pop, ep)
             diff = abs(p_sol - p_ed)
+            max_p_diff = max(max_p_diff, diff)
+            ratio = (diff / terr) if terr > 1e-10 else 0.0
             if terr > 1e-10:
-                max_ratio = max(max_ratio, diff / terr)
-            max_sep_diff = max(max_sep_diff, abs(sep_sol - sep_ed))
-            if abs(g) > 2.0 - k * k:
+                if ratio > max_ratio_1e10:
+                    max_ratio_1e10 = ratio
+                    max_ratio_1e10_loc = (t, idx_i, diff, terr)
+                if terr > 1e-6:
+                    max_ratio_1e6 = max(max_ratio_1e6, ratio)
+                if terr > 1e-5:
+                    max_ratio_1e5 = max(max_ratio_1e5, ratio)
+            sd = abs(sep_sol - sep_ed)
+            if sd > max_sep_diff:
+                max_sep_diff = sd
+                max_sep_loc = (t, idx_i)
+
+            # Verify exact finite-chain out-of-band criterion on ALL 8,192 rows
+            oob = bool(np.max(np.abs(ev)) > 2.0)
+            is_semi = bool(semi_mask[idx_i])
+            is_fin = bool(fin_mask[idx_i])
+            assert oob == is_fin, f"Finite bound-state criterion mismatch t={t} i={idx_i}: oob={oob}, fin={is_fin}"
+            if is_semi and not is_fin:
+                semi_only_rows += 1
+                assert float(np.max(np.abs(ev))) <= 2.0
+
+            bs_err = 0.0
+            if is_fin:
                 y = 0.5 * (abs(g) + math.sqrt(g * g - 4.0 * (1.0 - k * k)))
                 Eb_an = math.copysign(y + 1.0 / y, g)
                 Zb_an = (y * y - 1.0) / (y * y - 1.0 + k * k)
                 j_bs = int(np.argmax(np.abs(ev)))
-                max_bs_err = max(max_bs_err, abs(float(ev[j_bs]) - Eb_an), abs(float(c0[j_bs] ** 2) - Zb_an))
+                bs_err = max(abs(float(ev[j_bs]) - Eb_an), abs(float(c0[j_bs] ** 2) - Zb_an))
+                max_bs_err_fin = max(max_bs_err_fin, bs_err)
+                if y ** (-L) < 1e-10:
+                    n_deep += 1
+                    max_bs_err_deep = max(max_bs_err_deep, bs_err)
+
+            if idx_i in sel_set:
+                sel_max_edge_pop = max(sel_max_edge_pop, ep)
+                if terr > 1e-10:
+                    sel_max_ratio = max(sel_max_ratio, ratio)
+                sel_max_sep_diff = max(sel_max_sep_diff, sd)
+                if is_fin:
+                    sel_max_bs_err = max(sel_max_bs_err, bs_err)
 
         task_stats.append({
             "task": t,
             "L": L,
-            "n_bs": n_bs,
+            "n_semi": n_semi,
+            "n_fin": n_fin,
             "max_terr": float(arr[:, 7].max()),
             "max_nerr": float(arr[:, 8].max()),
             "max_sep": float(arr[:, 4].max()),
         })
 
     assert total_rows == 8192
-    assert total_bs == 817
-    assert max_ratio < 0.35
-    assert max_bs_err < 1e-13
+    assert total_semi == 817
+    assert total_fin == 811
+    assert semi_only_rows == 6
+    assert sel_max_ratio < 0.35
+    assert max_ratio_1e5 < 0.40
+    assert sel_max_bs_err < 1e-13
+    assert max_bs_err_deep < 1e-13
     assert max_edge_pop < 1e-20
 
-    # Certified theoretical bound-state fraction: (0.73^3 - 0.08^3) / (6 * 0.65)
-    p_bs_exact = (arb_from_frac(73, 100) ** 3 - arb_from_frac(8, 100) ** 3) / (flint.arb(6) * arb_from_frac(65, 100))
-    _, _, p_bs_str = arb_enclosure(p_bs_exact, 10)
-    # Certified Lieb-Robinson Bessel bound for toy edge population at L=96, T=0.32*96=30.72:
-    # Free 1D tight-binding chain edge amplitude satisfies |psi_{L-1}(T)| <= 2 * I_{L-1}(2T)?
-    # Even better: exact Grönwall bound |<L-1|e^{-iHT}|0>|^2 <= Phi_toy(L-1, 2T) (for v_max = 2, ||h||=2)!
-    # Wait: here bond (0,1) has strength k <= 0.73 < 1, bulk bonds have strength 1, so exact tail is
-    # sum_{m>=L-1} |J_m(2T)|^2 <= (e T / (L-1))^{2(L-1)}! Check with arb_Phi(L-1, 2T)!
+    # Certified theoretical bound-state fractions:
+    # semi-infinite (|g|>2-k^2): (0.73^3 - 0.08^3) / (6 * 0.65)
+    # finite-chain average over L in {96,128,160,192} (|g|>2-k^2*(L-1)/L)
+    p_bs_semi = (arb_from_frac(73, 100) ** 3 - arb_from_frac(8, 100) ** 3) / (flint.arb(6) * arb_from_frac(65, 100))
+    avg_fin_fac = sum(arb_from_frac(L_i - 1, L_i) for L_i in (96, 128, 160, 192)) / flint.arb(4)
+    p_bs_fin = p_bs_semi * avg_fin_fac
+    _, _, p_bs_semi_str = arb_enclosure(p_bs_semi, 10)
+    _, _, p_bs_fin_str = arb_enclosure(p_bs_fin, 10)
+    # Certified Gronwall bound for toy edge population at L=96, T=0.32*96=30.72:
     T96 = arb_from_frac(32 * 96, 100)
     toy_edge_96 = arb_Phi(95, flint.arb(2) * T96)
     _, _, toy_edge_96_str = arb_enclosure(toy_edge_96, 6)
@@ -706,23 +779,29 @@ def check_toy_audit() -> dict:
 
     print("=== CHECK 1: FORENSIC AUDIT OF TOY PROXY BUNDLE ===")
     print(f"  data_sha256: {sha}")
-    print(f"  rows_total: {total_rows}, bound_states: {total_bs} ({100.0 * total_bs / total_rows:.4f}%)")
-    print(f"  exact_bound_state_fraction: {p_bs_str}")
+    print(f"  rows_total: {total_rows}, semi_inf_labels: {total_semi} ({100.0 * total_semi / total_rows:.4f}%), finite_out_of_band: {total_fin} ({100.0 * total_fin / total_rows:.4f}%), in_gap: {semi_only_rows}")
+    print(f"  exact_semi_inf_fraction: {p_bs_semi_str}, exact_finite_avg_fraction: {p_bs_fin_str}")
     for ts in task_stats:
-        print(f"  task {ts['task']} L={ts['L']:3d}: bs={ts['n_bs']:3d}, max_terr={ts['max_terr']:.5e}, max_nerr={ts['max_nerr']:.3e}, max_sep={ts['max_sep']:.4f}")
-    print(f"  ed_max_ratio_|p-p_ed|/terr: {max_ratio:.5f} (Strang 2nd-order asymptotic: 1/3)")
-    print(f"  ed_max_sep_diff: {max_sep_diff:.5e} (unmonitored by solver)")
-    print(f"  bound_state_max_err(Eb,Zb): {max_bs_err:.3e}")
-    print(f"  edge_pop_max_observed: {max_edge_pop:.3e}, certified_Phi(95, 61.44): {toy_edge_96_str}")
+        print(f"  task {ts['task']} L={ts['L']:3d}: semi={ts['n_semi']:3d}, fin={ts['n_fin']:3d}, max_terr={ts['max_terr']:.5e}, max_nerr={ts['max_nerr']:.3e}, max_sep={ts['max_sep']:.4f}")
+    print(f"  full_ed_8192 max |p-p_ed|: {max_p_diff:.5e}; max |p-p_ed|/terr: {max_ratio_1e10:.5f} (terr>1e-10, at t={max_ratio_1e10_loc[0]} i={max_ratio_1e10_loc[1]} terr={max_ratio_1e10_loc[3]:.3e}), {max_ratio_1e6:.5f} (terr>1e-6), {max_ratio_1e5:.5f} (terr>1e-5); 24-row={sel_max_ratio:.5f} (Strang asymptotic dt->0 ratio: 1/3)")
+    print(f"  full_ed_8192 max_sep_diff: {max_sep_diff:.5e} (at t={max_sep_loc[0]} i={max_sep_loc[1]}; 24-row={sel_max_sep_diff:.5e}; unmonitored)")
+    print(f"  semi_inf_formula_err(Eb,Zb): all_811_fin={max_bs_err_fin:.5e}, deep(y^-L<1e-10, n={n_deep})={max_bs_err_deep:.3e}, 24-row={sel_max_bs_err:.3e}")
+    print(f"  edge_pop_max_observed: all_8192={max_edge_pop:.3e} (24-row={sel_max_edge_pop:.3e}), certified_Phi(95, 61.44): {toy_edge_96_str}")
     return {
         "data_sha256": sha,
         "total_rows": total_rows,
-        "bound_states": total_bs,
-        "exact_bound_state_fraction": p_bs_str,
-        "max_strang_ratio": max_ratio,
-        "max_sep_diff": max_sep_diff,
-        "max_bs_err": max_bs_err,
-        "max_edge_pop": max_edge_pop,
+        "semi_inf_labels": total_semi,
+        "finite_bound_states": total_fin,
+        "exact_semi_bs_fraction": p_bs_semi_str,
+        "exact_fin_bs_fraction": p_bs_fin_str,
+        "max_p_diff": max_p_diff,
+        "max_strang_ratio_full": max_ratio_1e10,
+        "max_strang_ratio_sel24": sel_max_ratio,
+        "max_sep_diff_full": max_sep_diff,
+        "max_sep_diff_sel24": sel_max_sep_diff,
+        "max_bs_err_fin": max_bs_err_fin,
+        "max_bs_err_deep": max_bs_err_deep,
+        "max_edge_pop_full": max_edge_pop,
         "certified_edge_bound_L96": toy_edge_96_str,
         "task_stats": task_stats,
     }
@@ -945,15 +1024,30 @@ def check_theorem1() -> dict:
     dim_table = []
     for N in (2, 4, 6, 8, 10):
         d_un = exact_dim_weyl(N // 2)
-        d_enum = len(lsh_basis(N, N // 2))
-        assert d_un == d_enum
+        b_un = lsh_basis(N, N // 2)
+        b_p1 = lsh_basis(N, N // 2 + 1)
+        d_enum = len(b_un)
+        assert d_un == d_enum and b_un == b_p1
+        max_nl_sector = max(s[r][0] + s[r][2] * (1 - s[r][1]) for s in b_un for r in range(N - 1))
+        assert max_nl_sector == N // 2
+        # Cross-check Banuls et al. (2017) App. A all-sector count = binom(2N+1, N)
+        d_banuls = (4 ** N) - sum((comb(2 * k_i, k_i) // (k_i + 1)) * (4 ** (N - k_i)) for k_i in range(1, N + 1))
+        assert d_banuls == comb(2 * N + 1, N)
         for Lam in range(1, min(N // 2, 5) + 1):
             d_t = len(lsh_basis(N, Lam))
             d_f = arb_dim_truncated(N, Lam)
             assert d_f.contains(flint.arb(d_t)), f"Dimension mismatch N={N}, Lam={Lam}: {d_t} not in {d_f}"
             if N in (4, 6, 8, 10) and Lam <= 4:
                 dim_table.append((N, Lam, d_t, d_un))
-        print(f"  N={N:2d}: untruncated d={d_un} (Weyl exact), truncated Lam=1..{min(N//2,5)} Chebyshev verified")
+        print(f"  N={N:2d}: untruncated d={d_un} (Weyl exact, ceiling Lam=N/2={N//2}, all-sector={d_banuls}), truncated Lam=1..{min(N//2,5)} Chebyshev verified")
+    assert exact_dim_weyl(5) == 19404
+    print("  Prior-art cross-check: N=10,Q=10,q=0 d=19404 matches 2009.11802 Table 5; all-sector binom(2N+1,N) matches 1707.06434 App. A & 2009.11802 Table 4")
+    # Electric-norm upper bound ||h_{E,Lambda}(r)||_op <= Lambda(Lambda+2)/4 (strict at boundary link)
+    st_e6, _, HE6_d, _, _, _, NL6_e = build_lsh_sparse(6, 3)
+    hE_r0_max = float(np.max(0.5 * NL6_e[0] * (0.5 * NL6_e[0] + 1.0)))
+    hE_mid_max = float(np.max(0.5 * NL6_e[2] * (0.5 * NL6_e[2] + 1.0)))
+    assert hE_r0_max == 0.75 < 3.75 and hE_mid_max == 3.75
+    print(f"  Electric norm upper bound (N=6, Lam=3): link r=0 max={hE_r0_max:.2f} < Lam(Lam+2)/4=3.75; mid link r=2 max={hE_mid_max:.2f}")
 
     # 2b. N=2 analytic KS <-> LSH equivalence
     _, _, HE2, HM2, HIe2, HIo2, _ = build_lsh_sparse(2, 5)
@@ -1312,7 +1406,8 @@ def check_theorem2() -> dict:
                 if Lam == 3 or (label == "STR3" and gt == 0.5):
                     print(f"  {label:4s} x={x} m/g={mg} gt={gt:.1f} Lam={Lam} (d={d}): leak={p_leak:.3e} <= {phi_str} | u_err={u_err:.3e} <= {duh_str}")
 
-    # Certified minimum Lambda for eps = 1e-3, 1e-6, 1e-9 comparing our rate 2x vs Tong et al. 8x
+    # Raw evaluations of our Theorem 2 sufficient formula using hopping norm 2x vs 8x (4x-norm),
+    # alongside the exact Q=N,q=0,l0=0 sector ceiling Lambda_ceil = N/2.
     thresh_table = []
     for (N, x, gt, eps_pow) in [(10, 4, 1.0, 3), (10, 4, 1.0, 6), (128, 16, 8.0, 3), (128, 16, 8.0, 6), (60, 100, 0.75, 3), (60, 100, 0.75, 6)]:
         tt_a = arb_from_frac(round(gt * 100), 100) / (flint.arb(2) * flint.arb(x).sqrt())
@@ -1320,13 +1415,20 @@ def check_theorem2() -> dict:
         lam_ours = 1
         while arb_duhamel_trunc_bound(N, lam_ours, 0, flint.arb(x), tt_a).upper() > eps_a.lower():
             lam_ours += 1
-        # Tong et al. entrywise bound uses ||U^{ll'}||<=1 => rate 4x larger (8x instead of 2x)
-        lam_tong = 1
-        while arb_duhamel_trunc_bound(N, lam_tong, 0, flint.arb(4 * x), tt_a).upper() > eps_a.lower():
-            lam_tong += 1
-        assert lam_ours < lam_tong
-        thresh_table.append((N, x, gt, f"1e-{eps_pow}", lam_ours, lam_tong))
-        print(f"  Lambda_min(N={N:3d}, x={x:3d}, gt={gt:4.2f}, eps=1e-{eps_pow}): ours={lam_ours:3d} vs 4x-norm={lam_tong:3d} (ratio={lam_tong/lam_ours:.2f}x)")
+        # Same sufficient formula evaluated with the 4x-larger entrywise hopping norm (8x instead of 2x)
+        lam_4x = 1
+        while arb_duhamel_trunc_bound(N, lam_4x, 0, flint.arb(4 * x), tt_a).upper() > eps_a.lower():
+            lam_4x += 1
+        assert lam_ours < lam_4x
+        ceil_N = N // 2
+        eff_ours = min(lam_ours, ceil_N)
+        eff_4x = min(lam_4x, ceil_N)
+        thresh_table.append((N, x, gt, f"1e-{eps_pow}", lam_ours, lam_4x, ceil_N, eff_ours, eff_4x))
+        print(
+            f"  Thm2_suf(N={N:3d}, x={x:3d}, gt={gt:4.2f}, eps=1e-{eps_pow}): "
+            f"2x-norm={lam_ours:3d} vs 8x-norm={lam_4x:3d} (raw={lam_4x/lam_ours:.2f}x) | "
+            f"ceiling N/2={ceil_N:2d} -> eff=({eff_ours:2d} vs {eff_4x:2d})"
+        )
 
     return {"checked_cases": len(rows), "thresholds": thresh_table}
 
@@ -1381,15 +1483,16 @@ def check_theorem3() -> dict:
             elif tt in (0.1, 0.2):
                 print(f"  N={Ns} vs {Nl} (ell={ell}, x={x}, m/g={mg}, tt={tt:.2f}): |dE^2|={diff:.4e} <= {bnd_str}")
 
-    # Certified joint large-order / large-argument Bessel I_ell(z) threshold:
-    # F(alpha) = sqrt(alpha^2 + 1) - alpha * arsinh(alpha) = 0 => c_* = 4*alpha_* ~ 6.035518
+    # Certified threshold of the Bessel majorant I_ell(z):
+    # F(alpha) = sqrt(alpha^2 + 1) - alpha * arsinh(alpha) = 0 => alpha_* = X_0 of Wang & Hazzard (2020) Eq. (49),
+    # c_* = 4*alpha_* ~ 6.035518 (threshold of majorant, not sharp dynamical speed).
     a_star, b_star, c_star = arb_bessel_threshold()
     _, _, a_star_str = arb_enclosure(a_star, 9)
     _, _, b_star_str = arb_enclosure(b_star, 9)
     _, _, c_star_str = arb_enclosure(c_star, 9)
     two_e = flint.arb(2) * flint.arb(1).exp()
     assert c_star.lower() > two_e.upper()
-    print(f"  I_ell(z) threshold: alpha_*={a_star_str}, beta_*={b_star_str}, c_*=4*alpha_*={c_star_str} (> 2e)")
+    print(f"  Bessel majorant threshold: alpha_*={a_star_str} (=X_0, 1908.03997 Eq.49), beta_*={b_star_str}, c_*=4*alpha_*={c_star_str} (> 2e)")
 
     # Demonstrate failure of the incorrect 2e buffer at gt=8.0, ga=0.10 (z=320, ell=435)
     z_fail = flint.arb(320)
@@ -1398,8 +1501,8 @@ def check_theorem3() -> dict:
     _, _, b_435_str = arb_enclosure(b_435, 7)
     print(f"  2e-buffer counterex (gt=8.0, ga=0.10, z=320, ell=435, ||O||=1): z*I_435(320)={b_435_str} (> 1e23)")
 
-    # Certified minimum buffer ell_min for ||O||=1 and cutoff-dependent ||h_{E,Lambda}||=Lambda(Lambda+2)/4
-    # (using Theorem 2's N=128 Lambda_min), plus global Chernoff/concavity sufficient ell_suf
+    # Certified minimum buffer ell_min for ||O||=1 and electric-norm upper bound ||h_{E,Lambda}|| <= Lambda(Lambda+2)/4
+    # (showing both raw Thm 2 sufficient Lambda_128 and sector-ceiling-capped Lam_eff = min(Lam_128, 64))
     buf_table = []
     for (gt, ga_inv, eps_pow) in [(1.0, 4, 3), (1.0, 4, 6), (8.0, 4, 3), (8.0, 10, 3), (8.0, 10, 6)]:
         x = ga_inv * ga_inv
@@ -1415,24 +1518,33 @@ def check_theorem3() -> dict:
         ell_suf = int(math.ceil(arb_upper_float(a_star * z + (z / eps_a).log() / b_star)))
         assert ell_m <= ell_suf
         assert (z * arb_bessel_i(ell_suf, z)).upper() <= eps_a.lower()
-        # Cutoff-dependent observable norm ||h_{E,Lambda}|| = Lambda(Lambda+2)/4 at N=128 Thm 2 Lambda_min
+        # Electric-norm upper bound ||h_{E,Lambda}|| <= Lambda(Lambda+2)/4 at N=128 raw vs ceiling-capped Lambda
         lam_128 = 1
         while arb_duhamel_trunc_bound(128, lam_128, 0, flint.arb(x), tt_a).upper() > eps_a.lower():
             lam_128 += 1
+        lam_eff = min(lam_128, 64)
         norm_E = flint.arb(lam_128) * flint.arb(lam_128 + 2) / flint.arb(4)
+        norm_eff = flint.arb(lam_eff) * flint.arb(lam_eff + 2) / flint.arb(4)
         ell_E = ell_m
         while (z * norm_E * arb_bessel_i(ell_E, z)).upper() > eps_a.lower():
             ell_E += 1
         ell_E_suf = int(math.ceil(arb_upper_float(a_star * z + (z * norm_E / eps_a).log() / b_star)))
         assert ell_E <= ell_E_suf
         assert (z * norm_E * arb_bessel_i(ell_E_suf, z)).upper() <= eps_a.lower()
+        ell_Ec = ell_m
+        while (z * norm_eff * arb_bessel_i(ell_Ec, z)).upper() > eps_a.lower():
+            ell_Ec += 1
+        ell_Ec_suf = int(math.ceil(arb_upper_float(a_star * z + (z * norm_eff / eps_a).log() / b_star)))
+        assert ell_Ec <= ell_Ec_suf
+        assert (z * norm_eff * arb_bessel_i(ell_Ec_suf, z)).upper() <= eps_a.lower()
         gL_buf = float(ell_m) / float(ga_inv)
         gL_E = float(ell_E) / float(ga_inv)
-        buf_table.append((gt, 1.0 / ga_inv, f"1e-{eps_pow}", ell_m, gL_buf, ell_suf, lam_128, ell_E, gL_E, ell_E_suf))
+        buf_table.append((gt, 1.0 / ga_inv, f"1e-{eps_pow}", ell_m, gL_buf, ell_suf, lam_128, lam_eff, ell_E, gL_E, ell_E_suf, ell_Ec, ell_Ec_suf))
+        cap_note = f", cap64->{ell_Ec}(suf={ell_Ec_suf})" if lam_eff < lam_128 else ""
         print(
             f"  ell_min(gt={gt:3.1f}, ga={1/ga_inv:4.2f}, eps=1e-{eps_pow}): "
             f"||O||=1 -> ell={ell_m:3d} (gL/gt={gL_buf/gt:.3f}, suf={ell_suf:3d}) | "
-            f"||h_E||(Lam={lam_128:3d}) -> ell={ell_E:3d} (gL/gt={gL_E/gt:.3f}, suf={ell_E_suf:3d})"
+            f"h_E<=L(L+2)/4 (rawL={lam_128:3d}) -> ell={ell_E:3d} (gL/gt={gL_E/gt:.3f}, suf={ell_E_suf:3d}{cap_note})"
         )
 
     return {"checked_cases": n_cases, "sample_rows": sample_rows, "buf_table": buf_table, "bessel_c_star": float(c_star.mid())}
@@ -1672,8 +1784,15 @@ def check_theorem4() -> dict:
         s_sp = int(math.ceil(arb_upper_float(((tt_a ** 3) * rho_eo_split_total(N, x_a, lam, mu_a) / half_eps).sqrt())))
         s_dss = int(math.ceil(arb_upper_float(((tt_a ** 3) * flint.arb(N) * rho_DSS23(x_a, max(0, lam - 1), mu_a) / half_eps).sqrt())))
         assert s_un <= s_sp <= s_dss
+        ceil_N = N // 2
+        extra = ""
+        if lam > ceil_N:
+            full_eps = flint.arb(10) ** (-eps_pow)
+            s_un_c = int(math.ceil(arb_upper_float(((tt_a ** 3) * rho_eo_total(N, x_a, ceil_N, mu_a) / full_eps).sqrt())))
+            s_sp_c = int(math.ceil(arb_upper_float(((tt_a ** 3) * rho_eo_split_total(N, x_a, ceil_N, mu_a) / full_eps).sqrt())))
+            extra = f" | ceil N/2={ceil_N}: s_un={s_un_c}, s_sp={s_sp_c}"
         joint_table.append((N, x, mg, gt, f"1e-{eps_pow}", lam, s_un, s_sp, s_dss))
-        print(f"  Joint(N={N:3d}, x={x:3d}, m/g={mg}, gt={gt:4.2f}, eps=1e-{eps_pow}): Lam={lam:3d}, s_un={s_un:6d}, s_sp={s_sp:6d}, s_DSS_est={s_dss:6d} (ratio={s_dss/s_un:.2f}x est.)")
+        print(f"  Joint(N={N:3d}, x={x:3d}, m/g={mg}, gt={gt:4.2f}, eps=1e-{eps_pow}): rawLam={lam:3d}, s_un={s_un:6d}, s_sp={s_sp:6d}, s_DSS_est={s_dss:6d} (ratio={s_dss/s_un:.2f}x est.){extra}")
 
     return {"exact_checks": exact_checks, "comp_table": comp_table, "joint_table": joint_table, "loop_link_counts": loop_link_counts}
 
@@ -1684,38 +1803,54 @@ def check_theorem4() -> dict:
 
 def check_2602_and_benchmarks() -> dict:
     print("\n=== CHECK 6: arXiv:2602.18080 AUDIT & N=6,8 SU(2) LSH BENCHMARKS ===")
-    # 6a. Weak-coupling approximation audit on N=6, x=16, m/g=0.5, gt=1.0
-    N = 6
-    x = 16.0
-    mu = 2.0 * 0.5 * math.sqrt(x)
-    tt = 1.0 / (2.0 * math.sqrt(x))
-    audit_2602 = []
-    for l0 in (1, 2, 4, 8, 16):
-        Lam = l0 + N // 2
-        st = lsh_basis(N, Lam, l0=l0)
-        idx = {s: i for i, s in enumerate(st)}
-        d = len(st)
-        HE_ex = np.zeros(d)
-        HE_lit = np.zeros(d)
-        HM = np.zeros(d)
-        HI_ex = np.zeros((d, d))
-        HI_app = np.zeros((d, d))
-        h0 = 0.5 * l0 * (0.5 * l0 + 1.0)
-        for i, s in enumerate(st):
+    # 6a-0. Exact worst-case linear-tilt sum max sum_{r=0}^{N-2} Q_<(r) = N^2/4 -> ((l_i+1)/2)*(N^2/4) = (l_i+1)*N^2/8
+    for N_t in (4, 6):
+        l0_t = 16
+        st_t = lsh_basis(N_t, l0_t + N_t // 2, l0=l0_t)
+        q_sums = []
+        for s_t in st_t:
+            ql = 0
+            tot_q = 0
+            for r_t in range(N_t - 1):
+                ql += s_t[r_t][2] - s_t[r_t][1]
+                tot_q += ql
+            q_sums.append(tot_q)
+        assert max(q_sums) == (N_t * N_t) // 4 and min(q_sums) == -(N_t * N_t) // 4
+    print("  Worst-case linear-tilt verified (l_i=16, Q=N, q=0): max |sum Q_<| = N^2/4 (N=4: 4, N=6: 9), tilt = Theta((l_i+1)N^2)")
+
+    def _eval_2602_case(N_c: int, x_c: float, mg_c: float, l0_c: int, tau_c: float, scv_even_empty: bool = False) -> tuple[float, float, float, float, float, float]:
+        mu_c = 2.0 * mg_c * math.sqrt(x_c)
+        Lam_c = l0_c + N_c // 2
+        st_c = lsh_basis(N_c, Lam_c, l0=l0_c)
+        idx_c = {s_i: i_s for i_s, s_i in enumerate(st_c)}
+        d_c = len(st_c)
+        HE_ex = np.zeros(d_c)
+        HE_lit = np.zeros(d_c)
+        HM_c = np.zeros(d_c)
+        HI_ex = np.zeros((d_c, d_c))
+        HI_app = np.zeros((d_c, d_c))
+        nf_diag = np.zeros(d_c)
+        h0_c = 0.5 * l0_c * (0.5 * l0_c + 1.0)
+        for i_s, s_i in enumerate(st_c):
             ee = 0.0
             el = 0.0
-            for r in range(N - 1):
-                nl, ni, no = s[r]
+            for r_s in range(N_c - 1):
+                nl, ni, no = s_i[r_s]
                 NL = nl + no * (1 - ni)
-                ee += 0.5 * NL * (0.5 * NL + 1.0) - h0
+                ee += 0.5 * NL * (0.5 * NL + 1.0) - h0_c
                 if ni == 0 and no == 1:
-                    el += 0.5 * l0 + 0.75
-            HE_ex[i] = ee
-            HE_lit[i] = el
-            HM[i] = sum(mu * ((-1) ** (r + 1)) * (s[r][1] + s[r][2]) for r in range(N))
-            for r in range(N - 1):
-                nl1, ni1, no1 = s[r]
-                nl2, ni2, no2 = s[r + 1]
+                    el += 0.5 * l0_c + 0.75
+            HE_ex[i_s] = ee
+            HE_lit[i_s] = el
+            sgn_off = 0 if scv_even_empty else 1
+            HM_c[i_s] = sum(mu_c * ((-1) ** (r_s + sgn_off)) * (s_i[r_s][1] + s_i[r_s][2]) for r_s in range(N_c))
+            if scv_even_empty:
+                nf_diag[i_s] = sum((s_i[r_s][1] + s_i[r_s][2]) if r_s % 2 == 0 else (2 - s_i[r_s][1] - s_i[r_s][2]) for r_s in range(N_c))
+            else:
+                nf_diag[i_s] = sum((2 - s_i[r_s][1] - s_i[r_s][2]) if r_s % 2 == 0 else (s_i[r_s][1] + s_i[r_s][2]) for r_s in range(N_c))
+            for r_s in range(N_c - 1):
+                nl1, ni1, no1 = s_i[r_s]
+                nl2, ni2, no2 = s_i[r_s + 1]
                 NL1_in = nl1 + no1 * (1 - ni1)
                 NR2_in = nl2 + ni2 * (1 - no2)
                 pref_r = 1.0 / math.sqrt(NR2_in + 1.0)
@@ -1754,51 +1889,77 @@ def check_2602_and_benchmarks() -> dict:
                     ni1p, no1p, ni2p, no2p = f2
                     NL1_out = nl1p + no1p * (1 - ni1p)
                     pref_l = 1.0 / math.sqrt(NL1_out + 1.0)
-                    nst = list(s)
-                    nst[r] = (nl1p, ni1p, no1p)
-                    nst[r + 1] = (nl2p, ni2p, no2p)
-                    j = idx.get(tuple(nst))
-                    if j is not None:
-                        v = x * pref_l * fac1 * sg1 * sg2 * fac2 * pref_r
-                        va = x * sg1 * sg2
-                        HI_ex[j, i] += v
-                        HI_ex[i, j] += v
-                        HI_app[j, i] += va
-                        HI_app[i, j] += va
+                    nst = list(s_i)
+                    nst[r_s] = (nl1p, ni1p, no1p)
+                    nst[r_s + 1] = (nl2p, ni2p, no2p)
+                    j_s = idx_c.get(tuple(nst))
+                    if j_s is not None:
+                        v = x_c * pref_l * fac1 * sg1 * sg2 * fac2 * pref_r
+                        va = x_c * sg1 * sg2
+                        HI_ex[j_s, i_s] += v
+                        HI_ex[i_s, j_s] += v
+                        HI_app[j_s, i_s] += va
+                        HI_app[i_s, j_s] += va
         dE = HE_ex - HE_lit
         dE_std = float((dE - dE.mean()).std())
-        hi_err = float(np.linalg.norm(HI_ex - HI_app, 2) / x)
-        scv = tuple(((l0, 1, 1) if r % 2 == 0 else (l0, 0, 0)) for r in range(N))
-        p0 = np.zeros(d, dtype=np.complex128)
-        p0[idx[scv]] = 1.0
-        p_ex = expm(-1j * (np.diag(HE_ex + HM) + HI_ex) * tt) @ p0
-        p_ap = expm(-1j * (np.diag(HE_lit + HM) + HI_app) * tt) @ p0
-        p_hi = expm(-1j * (np.diag(HE_ex + HM) + HI_app) * tt) @ p0
+        hi_err = float(np.linalg.norm(HI_ex - HI_app, 2) / x_c)
+        if scv_even_empty:
+            scv_c = tuple(((l0_c, 0, 0) if r_s % 2 == 0 else (l0_c, 1, 1)) for r_s in range(N_c))
+        else:
+            scv_c = tuple(((l0_c, 1, 1) if r_s % 2 == 0 else (l0_c, 0, 0)) for r_s in range(N_c))
+        p0_c = np.zeros(d_c, dtype=np.complex128)
+        p0_c[idx_c[scv_c]] = 1.0
+        p_ex = expm(-1j * (np.diag(HE_ex + HM_c) + HI_ex) * tau_c) @ p0_c
+        p_ap = expm(-1j * (np.diag(HE_lit + HM_c) + HI_app) * tau_c) @ p0_c
+        p_hi = expm(-1j * (np.diag(HE_ex + HM_c) + HI_app) * tau_c) @ p0_c
         inf_full = 1.0 - abs(complex(np.vdot(p_ex, p_ap)))
         inf_hi = 1.0 - abs(complex(np.vdot(p_ex, p_hi)))
+        dnf = abs(float((np.abs(p_ex) ** 2) @ nf_diag) - float((np.abs(p_ap) ** 2) @ nf_diag))
+        return hi_err, dE_std, inf_full, inf_hi, dnf, float(1.0 - abs(complex(np.vdot(p_ex, p_ap))) ** 2)
+
+    # 6a. Fixed-x=16, growing-l_i weak-coupling approximation audit (N=6, x=16, m/g=0.5, gt=1.0)
+    N = 6
+    x = 16.0
+    tt = 1.0 / (2.0 * math.sqrt(x))
+    audit_2602 = []
+    for l0 in (1, 2, 4, 8, 16):
+        hi_err, dE_std, inf_full, inf_hi, _, inf_1mF = _eval_2602_case(N, x, 0.5, l0, tt, scv_even_empty=False)
         audit_2602.append((l0, hi_err, dE_std, inf_full, inf_hi))
-        print(f"  2602 l_i={l0:2d}: ||dH_I||/x={hi_err:.5f}, std(dH_E)={dE_std:.4f}, root_inf_full={inf_full:.5e}, root_inf_HIonly={inf_hi:.5e}")
+        print(f"  2602 fixed-x=16 l_i={l0:2d}: ||dH_I||/x={hi_err:.5f}, std(dH_E)={dE_std:.4f}, root_inf_full={inf_full:.5e}, root_inf_HIonly={inf_hi:.5e}")
         if l0 == 16:
-            # Cross-check alternative H_E^(lit) readings: r=0..N-1 and keeping local (1,0) term
-            HE_m1 = np.zeros(d)
-            HE_loc = np.zeros(d)
-            for i_s, s_s in enumerate(st):
-                for r_s in range(N):
-                    if s_s[r_s][1] == 0 and s_s[r_s][2] == 1:
-                        HE_m1[i_s] += 0.5 * l0 + 0.75
-                for r_s in range(N - 1):
-                    NL_loc = l0 + (s_s[r_s][2] - s_s[r_s][1])
-                    HE_loc[i_s] += 0.5 * NL_loc * (0.5 * NL_loc + 1.0) - h0
-            dm1 = HE_ex - HE_m1
-            dloc = HE_ex - HE_loc
-            s_m1 = float((dm1 - dm1.mean()).std())
-            s_loc = float((dloc - dloc.mean()).std())
-            print(f"  2602 l_i=16 variants: std(r=0..N-1)={s_m1:.4f}, std(incl (1,0))={s_loc:.4f}, 1-F_full={1.0 - abs(complex(np.vdot(p_ex, p_ap)))**2:.5e}")
+            st = lsh_basis(N, l0 + N // 2, l0=l0)
+            d = len(st)
+            h0 = 0.5 * l0 * (0.5 * l0 + 1.0)
+            HE_ex = np.array([sum(0.5 * (s_s[r_s][0] + s_s[r_s][2] * (1 - s_s[r_s][1])) * (0.5 * (s_s[r_s][0] + s_s[r_s][2] * (1 - s_s[r_s][1])) + 1.0) - h0 for r_s in range(N - 1)) for s_s in st])
+            HE_m1 = np.array([sum((0.5 * l0 + 0.75) for r_s in range(N) if s_s[r_s][1] == 0 and s_s[r_s][2] == 1) for s_s in st])
+            HE_loc = np.array([sum(0.5 * (l0 + s_s[r_s][2] - s_s[r_s][1]) * (0.5 * (l0 + s_s[r_s][2] - s_s[r_s][1]) + 1.0) - h0 for r_s in range(N - 1)) for s_s in st])
+            s_m1 = float(((HE_ex - HE_m1) - (HE_ex - HE_m1).mean()).std())
+            s_loc = float(((HE_ex - HE_loc) - (HE_ex - HE_loc).mean()).std())
+            print(f"  2602 l_i=16 variants: std(r=0..N-1)={s_m1:.4f}, std(incl (1,0))={s_loc:.4f}, 1-F_full={inf_1mF:.5e}")
     # Verify monotonic decrease of HI error and monotonic growth of dE_std for l_i >= 2
     assert all(audit_2602[i][1] > audit_2602[i + 1][1] for i in range(4))
     assert all(audit_2602[i][2] < audit_2602[i + 1][2] for i in range(4))
     assert all(audit_2602[i][4] > audit_2602[i + 1][4] for i in range(4))
     assert audit_2602[4][3] > audit_2602[1][3]
+
+    # 6a-2. arXiv:2602.18080 Fig. 5 regime (N=6, x=100, m/g=1.0, l_i=12, tau <= 0.0285, gt <= 0.57)
+    fig5_max_dnf = 0.0
+    fig5_inf_end = 0.0
+    for step_f in (7, 13, 19):
+        tau_f = 0.0015 * step_f
+        _, dE_f, inf_f, hi_f, dnf_f, _ = _eval_2602_case(6, 100.0, 1.0, 12, tau_f, scv_even_empty=True)
+        fig5_max_dnf = max(fig5_max_dnf, dnf_f)
+        if step_f == 19:
+            fig5_inf_end = inf_f
+        print(f"  2602 Fig.5 (x=100, m/g=1, l_i=12, tau={tau_f:.4f}, gt={20*tau_f:.2f}): root_inf_full={inf_f:.5e}, HIonly={hi_f:.5e}, |dnf|={dnf_f:.4f}")
+    assert fig5_max_dnf < 0.02
+
+    # 6a-3. Joint coupling/background scaling x = l_i^2 (p'=0 in arXiv:2009.13969 Eqs. (82)-(84)) at fixed N=6, m/g=0.5, gt=1.0
+    for l0_j in (2, 4, 8, 16):
+        x_j = float(l0_j * l0_j)
+        tau_j = 1.0 / (2.0 * math.sqrt(x_j))
+        _, dE_j, inf_j, hi_j, dnf_j, _ = _eval_2602_case(6, x_j, 0.5, l0_j, tau_j, scv_even_empty=False)
+        print(f"  2009.13969 joint x=l_i^2 (l_i={l0_j:2d}, x={x_j:5.1f}, gt=1.0): std(dH_E)*tau={dE_j*tau_j:.4f}, root_inf_full={inf_j:.5e}, HIonly={hi_j:.5e}, |dnf|={dnf_j:.4f}")
 
     # 6b. Exact N=6,8 vacuum mid-link flux vs x (fixed N, m/g=0.5)
     vac_rows = []
@@ -1835,7 +1996,13 @@ def check_2602_and_benchmarks() -> dict:
     assert quench_rows[0][1][3] == 0.75
     assert quench_rows[3][1][3] < 0.75  # Flux screening in center by gt=2.0
 
-    return {"audit_2602": audit_2602, "vac_rows": vac_rows, "quench_rows": quench_rows}
+    return {
+        "audit_2602": audit_2602,
+        "fig5_inf_end": fig5_inf_end,
+        "fig5_max_dnf": fig5_max_dnf,
+        "vac_rows": vac_rows,
+        "quench_rows": quench_rows,
+    }
 
 
 def main() -> int:
@@ -1851,8 +2018,13 @@ def main() -> int:
         "claim_type": "partial_result",
         "status": "PASS",
         "toy_rows_audited": r1["total_rows"],
-        "toy_bound_states": r1["bound_states"],
-        "toy_exact_bs_fraction": r1["exact_bound_state_fraction"],
+        "toy_ed_rows_checked": r1["total_rows"],
+        "toy_semi_infinite_labels": r1["semi_inf_labels"],
+        "toy_finite_bound_states": r1["finite_bound_states"],
+        "toy_exact_semi_bs_fraction": r1["exact_semi_bs_fraction"],
+        "toy_exact_finite_bs_fraction": r1["exact_fin_bs_fraction"],
+        "toy_max_sep_diff_full": round(r1["max_sep_diff_full"], 7),
+        "n10_q10_q0_dim": exact_dim_weyl(5),
         "ks2_max_eig_diff": round(r2["ks2_diff"], 16),
         "ks4_max_eig_diff": round(r2["ks4_diff"], 16),
         "swap_counterex_norm": round(r2["swap_counterex_norm"], 6),
@@ -1866,6 +2038,8 @@ def main() -> int:
         "thm4_split_est_ratio_vs_dss23_x100": round(r5["comp_table"][-1][7], 4),
         "audit_2602_root_inf_full_l16": round(r6["audit_2602"][-1][3], 6),
         "audit_2602_root_inf_HIonly_l16": round(r6["audit_2602"][-1][4], 6),
+        "audit_2602_fig5_root_inf_full": round(r6["fig5_inf_end"], 6),
+        "audit_2602_fig5_max_abs_dnf": round(r6["fig5_max_dnf"], 6),
     }
     print("\nSUMMARY_JSON " + json.dumps(summary, sort_keys=True))
     return 0

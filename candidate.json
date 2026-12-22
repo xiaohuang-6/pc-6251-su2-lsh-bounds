@@ -3,11 +3,14 @@
   "problem_number": 6251,
   "title": "Certified electric-flux truncation, Lieb-Robinson volume, and even-odd Suzuki-Trotter error bounds for (1+1)D SU(2) loop-string-hadron real-time evolution (with audits of arXiv:2602.18080 and exploratory proxy data)",
   "claim_type": "partial_result",
-  "which_open_part": "Establishes four certified analytical theorems plus two audits for the Hamiltonian formulation of (1+1)D SU(2) lattice gauge theory with fundamental staggered fermions in the loop-string-hadron (LSH) basis (OBC, Q=N, q=0, N_L(r) <= Lambda = 2 j_max): (1) closed-form untruncated (Weyl) and link-flux-truncated (Chebyshev) physical-sector dimensions, exact two-site operator-norm bound ||h_{I,Lambda}(r)||_op <= 2x via a partial-transpose hopping lemma valid for projected SU(2) link matrices V_r and distinct-link products V_r V_{r+1} (4x tighter than the entrywise link-norm bound 8x in Tong et al. 2022), strict Delta N_L(r) = +-1, and complete truncation-uniform split/mass/electric nested-commutator bounds incl. s_3 at p=0 and L_0=0,(n_l,n_i,n_o)_r=(0,1,0) (cross-checked against explicit SU(2) Clebsch-Gordan projection on N=2 to 2.220e-15 and N=4 to 9.243e-15); (2) exact volume- and mass-independent exponential-moment / Bessel-tail electric-flux leakage bound Phi(d, 2x t_tilde) and Duhamel Hamiltonian-truncation error bound (reducing certified Lambda_min by 2.00x-3.14x vs. the 4x-norm baseline); (3) exact 1D interaction-picture Lieb-Robinson boundary/volume error bound <= 8 x t_tilde ||O_{r_0}|| I_ell(8 x t_tilde) whose prefactor is independent of Lambda and m/g (with any cutoff dependence entering through ||O_{r_0}||, e.g., ||h_{E,Lambda}||=Lambda(Lambda+2)/4), giving true Debye/Chernoff asymptotic buffer threshold c_* = 4 alpha_* in [6.03551824, 6.03551825] and sufficient margin ell_suf = ceil(alpha_* z + beta_*^{-1} ln(z ||O|| / eps)); and (4) explicit even-odd second-order Suzuki-Trotter bounds for both unsplit (V_2^{eo}) and SVD-split (V_2^{eo,split}) product formulas on the link-cutoff Hamiltonian plus a certified joint (Lambda, s) error budget. Comparisons against Davoudi, Shaw & Stryker (2023) published rho^{LSH} are explicitly identified as cross-truncation, cross-algorithm estimates (loop cutoff n_l <= Lambda_nl and sequential V_2^{DSS} vs. link cutoff N_L <= Lambda and even-odd V_2^{eo}/V_2^{eo,split}; at N=4, Q=4, q=0, loop(0)=13 vs. link(1)=19). Also audits the weak-coupling approximation in arXiv:2602.18080 (showing H_I^{approx} converges as O(1/l_i) while omitting q(r) and the local (1,0) term in H_E^{approx} omits a Theta(l_i N) confining tilt causing full-evolution root infidelity 1-sqrt(F)=0.963085, 1-F=0.998637 at N=6, l_i=16, x=16, gt=1.0) and performs a complete 8,192-row forensic audit of the exploratory Fano-Anderson toy proxy dataset. Does NOT perform a dynamical ga -> 0, gL -> inf continuum extrapolation of string-breaking observables or execute on quantum hardware.",
+  "which_open_part": "Establishes four certified analytical theorems plus two audits for the Hamiltonian formulation of (1+1)D SU(2) lattice gauge theory with fundamental staggered fermions in the loop-string-hadron (LSH) basis (OBC, Q=N, q=0, N_L(r) <= Lambda = 2 j_max, exact sector ceiling Lambda_ceil = N/2): (1) closed-form link-cutoff (Chebyshev) and untruncated (Weyl) physical-sector dimensions refining the all-sector flux-path counting of Banuls et al. (2017, arXiv:1707.06434, App. A) and matching Davoudi, Raychowdhury & Shaw (2021, arXiv:2009.11802, Table 5 count 19,404 at N=10, Q=10, q=0), exact two-site operator-norm bound ||h_{I,Lambda}(r)||_op <= 2x via a partial-transpose hopping lemma valid for projected SU(2) links V_r and distinct-link products V_r V_{r+1} (4x tighter than the entrywise norm 8x in Tong et al. 2022), strict Delta N_L(r) = +-1, and complete truncation-uniform split/mass/electric nested-commutator bounds (cross-checked against SU(2) CG projection on N=2 to 2.220e-15 and N=4 to 9.243e-15); (2) exact volume- and mass-independent exponential-moment / Bessel-tail electric-flux leakage bound Phi(d, 2x t_tilde) and Duhamel error bound (evaluating our sufficient formula with 2x vs 8x hopping norms gives raw 50 vs 157 at N=128, x=16, gt=8, eps=1e-3; capping at exact ceiling N/2=64 gives 50 vs 64); (3) 1D interaction-picture Lieb-Robinson boundary/volume error bound <= 8 x t_tilde ||O_{r_0}|| I_ell(8 x t_tilde) specializing the graph/Bessel ODE and optimizing root X_0 of Wang & Hazzard (2020, arXiv:1908.03997, Eqs. 10, 49, 75), with Bessel-majorant threshold c_* = 4 alpha_* in [6.03551824, 6.03551825] (not a sharp dynamical speed), margin ell_suf, and electric-norm upper bound ||h_{E,Lambda}|| <= Lambda(Lambda+2)/4; and (4) explicit even-odd second-order Suzuki-Trotter bounds for unsplit (V_2^{eo}) and SVD-split (V_2^{eo,split}) formulas on the link-cutoff Hamiltonian plus certified joint (Lambda, s) error budgets (DSS23 comparisons explicitly cross-truncation, cross-algorithm estimates). Also audits arXiv:2602.18080 (reconciling Eq. (26)'s correct (1+1)D physical prefactor g^2 a/2 with inconsistent Eqs. (1)-(2), proving worst-case linear-tilt scaling Theta((l_i+1)N^2) in Q=N,q=0, scoping x=16 failure to fixed x=16 growing l_i, reproducing Fig. 5 at x=100, l_i=12, tau<=0.0285, and checking arXiv:2009.13969 Eqs. (82)-(84) joint scaling x=l_i^2) and performs a full 8,192-row exact-diagonalization audit of the exploratory Fano-Anderson toy proxy dataset (distinguishing 817 semi-infinite labels from 811 finite-chain out-of-band states). Does NOT perform a dynamical ga -> 0, gL -> inf continuum extrapolation or execute on quantum hardware.",
   "main_results": {
     "theorem1_algebra_and_dimensions": {
       "exact_dimensions_verified_N": [2, 4, 6, 8, 10],
       "exact_dimensions_untruncated": {"2": 3, "4": 20, "6": 175, "8": 1764, "10": 19404},
+      "prior_art_note": "All-sector untruncated OBC count binom(2N+1,N) matches Banuls et al. (2017, arXiv:1707.06434, App. A) and arXiv:2009.11802 Table 4; N=10,Q=10,q=0 count 19,404 matches arXiv:2009.11802 Table 5. Original refinement is the fixed-sector link-cutoff N_L<=Lambda Chebyshev formula with exact sector ceiling Lambda_ceil = N/2.",
+      "exact_sector_ceiling_formula": "Lambda_ceil = N/2",
+      "electric_norm_upper_bound": "Lambda*(Lambda+2)/4 (strict inequality on boundary links)",
       "ks_lsh_N2_max_eig_diff": 2.220e-15,
       "ks_lsh_N4_cg_max_eig_diff": 9.243e-15,
       "color_link_swap_counterex_norm": 2.0,
@@ -25,28 +28,30 @@
     },
     "theorem2_truncation_bounds": {
       "cases_passed": 24,
+      "comparison_note": "Raw evaluations of our own Theorem 2 sufficient Duhamel formula using hopping norm 2x vs 8x (4x-norm), alongside exact Q=N,q=0,l0=0 sector ceiling N/2.",
       "lambda_min_comparisons": [
-        {"N": 10, "x": 4, "gt": 1.0, "eps": "1e-3", "ours": 8, "four_x_norm": 17},
-        {"N": 10, "x": 4, "gt": 1.0, "eps": "1e-6", "ours": 11, "four_x_norm": 22},
-        {"N": 128, "x": 16, "gt": 8.0, "eps": "1e-3", "ours": 50, "four_x_norm": 157},
-        {"N": 128, "x": 16, "gt": 8.0, "eps": "1e-6", "ours": 56, "four_x_norm": 166},
-        {"N": 60, "x": 100, "gt": 0.75, "eps": "1e-3", "ours": 18, "four_x_norm": 47},
-        {"N": 60, "x": 100, "gt": 0.75, "eps": "1e-6", "ours": 22, "four_x_norm": 53}
+        {"N": 10, "x": 4, "gt": 1.0, "eps": "1e-3", "raw_2x_norm": 8, "raw_8x_norm": 17, "ceiling_N_over_2": 5, "eff_2x": 5, "eff_8x": 5},
+        {"N": 10, "x": 4, "gt": 1.0, "eps": "1e-6", "raw_2x_norm": 11, "raw_8x_norm": 22, "ceiling_N_over_2": 5, "eff_2x": 5, "eff_8x": 5},
+        {"N": 128, "x": 16, "gt": 8.0, "eps": "1e-3", "raw_2x_norm": 50, "raw_8x_norm": 157, "ceiling_N_over_2": 64, "eff_2x": 50, "eff_8x": 64},
+        {"N": 128, "x": 16, "gt": 8.0, "eps": "1e-6", "raw_2x_norm": 56, "raw_8x_norm": 166, "ceiling_N_over_2": 64, "eff_2x": 56, "eff_8x": 64},
+        {"N": 60, "x": 100, "gt": 0.75, "eps": "1e-3", "raw_2x_norm": 18, "raw_8x_norm": 47, "ceiling_N_over_2": 30, "eff_2x": 18, "eff_8x": 30},
+        {"N": 60, "x": 100, "gt": 0.75, "eps": "1e-6", "raw_2x_norm": 22, "raw_8x_norm": 53, "ceiling_N_over_2": 30, "eff_2x": 22, "eff_8x": 30}
       ]
     },
     "theorem3_lieb_robinson": {
       "cases_passed": 13,
-      "asymptotic_physical_buffer_ratio": "[6.03551824, 6.03551825]",
-      "alpha_star": "[1.50887956, 1.50887957]",
+      "bessel_majorant_threshold_ratio": "[6.03551824, 6.03551825]",
+      "alpha_star_equals_WH20_X0": "[1.50887956, 1.50887957]",
       "beta_star": "[1.19967864, 1.19967865]",
+      "prior_art_note": "Specializes Wang & Hazzard (2020, arXiv:1908.03997) Eqs. (10), (49), (75) and Sec. V rotation; c_* is the threshold of the Bessel majorant (not a sharp dynamical light-cone speed).",
       "counterex_2e_gt8_ga010_ell435": "[6.132906e+24, 6.132907e+24]",
-      "cutoff_dependence_note": "Prefactor 8 x t_tilde I_ell(8 x t_tilde) is independent of Lambda and m/g; full bound depends on Lambda iff ||O_{r_0}|| does (e.g., ||h_{E,Lambda}|| = Lambda(Lambda+2)/4).",
+      "cutoff_dependence_note": "Prefactor 8 x t_tilde I_ell(8 x t_tilde) is independent of Lambda and m/g; full bound depends on Lambda iff ||O_{r_0}|| does (upper bound ||h_{E,Lambda}|| <= Lambda(Lambda+2)/4).",
       "certified_buffers": [
-        {"gt": 1.0, "ga": 0.25, "eps": "1e-3", "ell_min_norm1": 30, "gL_buf_norm1": 7.5, "ell_suf_norm1": 33, "Lam_128": 13, "ell_min_hE": 33, "ell_suf_hE": 36},
-        {"gt": 1.0, "ga": 0.25, "eps": "1e-6", "ell_min_norm1": 35, "gL_buf_norm1": 8.75, "ell_suf_norm1": 38, "Lam_128": 16, "ell_min_hE": 38, "ell_suf_hE": 42},
-        {"gt": 8.0, "ga": 0.25, "eps": "1e-3", "ell_min_norm1": 200, "gL_buf_norm1": 50.0, "ell_suf_norm1": 203, "Lam_128": 50, "ell_min_hE": 206, "ell_suf_hE": 209},
-        {"gt": 8.0, "ga": 0.10, "eps": "1e-3", "ell_min_norm1": 490, "gL_buf_norm1": 49.0, "ell_suf_norm1": 494, "Lam_128": 104, "ell_min_hE": 497, "ell_suf_hE": 501},
-        {"gt": 8.0, "ga": 0.10, "eps": "1e-6", "ell_min_norm1": 496, "gL_buf_norm1": 49.6, "ell_suf_norm1": 500, "Lam_128": 113, "ell_min_hE": 503, "ell_suf_hE": 506}
+        {"gt": 1.0, "ga": 0.25, "eps": "1e-3", "ell_min_norm1": 30, "gL_buf_norm1": 7.5, "ell_suf_norm1": 33, "raw_Lam_128": 13, "ell_min_hE_ub": 33, "ell_suf_hE_ub": 36},
+        {"gt": 1.0, "ga": 0.25, "eps": "1e-6", "ell_min_norm1": 35, "gL_buf_norm1": 8.75, "ell_suf_norm1": 38, "raw_Lam_128": 16, "ell_min_hE_ub": 38, "ell_suf_hE_ub": 42},
+        {"gt": 8.0, "ga": 0.25, "eps": "1e-3", "ell_min_norm1": 200, "gL_buf_norm1": 50.0, "ell_suf_norm1": 203, "raw_Lam_128": 50, "ell_min_hE_ub": 206, "ell_suf_hE_ub": 209},
+        {"gt": 8.0, "ga": 0.10, "eps": "1e-3", "ell_min_norm1": 490, "gL_buf_norm1": 49.0, "ell_suf_norm1": 494, "raw_Lam_128": 104, "ell_min_hE_ub": 497, "ell_suf_hE_ub": 501, "cap64_ell_min": 496, "cap64_ell_suf": 500},
+        {"gt": 8.0, "ga": 0.10, "eps": "1e-6", "ell_min_norm1": 496, "gL_buf_norm1": 49.6, "ell_suf_norm1": 500, "raw_Lam_128": 113, "ell_min_hE_ub": 503, "ell_suf_hE_ub": 506, "cap64_ell_min": 502, "cap64_ell_suf": 505}
       ]
     },
     "theorem4_even_odd_trotter": {
@@ -66,25 +71,41 @@
         "est_ratio_split_vs_DSS23": 3.2853
       },
       "joint_error_budgets": [
-        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-2", "Lambda": 7, "s_un": 81, "s_sp": 131, "s_DSS_est": 248},
-        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-3", "Lambda": 8, "s_un": 261, "s_sp": 418, "s_DSS_est": 789},
+        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-2", "raw_Lambda": 7, "s_un": 81, "s_sp": 131, "s_DSS_est": 248, "ceil_N_over_2": 5, "exact_Lam5_s_un": 55, "exact_Lam5_s_sp": 92},
+        {"N": 10, "x": 4, "mg": 0.5, "gt": 1.0, "eps": "1e-3", "raw_Lambda": 8, "s_un": 261, "s_sp": 418, "s_DSS_est": 789, "ceil_N_over_2": 5, "exact_Lam5_s_un": 172, "exact_Lam5_s_sp": 288},
         {"N": 60, "x": 100, "mg": 1.0, "gt": 0.75, "eps": "1e-2", "Lambda": 17, "s_un": 1202, "s_sp": 2139, "s_DSS_est": 3914},
         {"N": 128, "x": 16, "mg": 0.2, "gt": 8.0, "eps": "1e-2", "Lambda": 48, "s_un": 20128, "s_sp": 30323, "s_DSS_est": 55523}
       ]
     },
     "audit_2602_18080": {
-      "setup": "N=6, x=16, m/g=0.5, gt=1.0",
+      "worst_case_linear_tilt_scaling": "Theta((l_i+1)*N^2) in Q=N,q=0 (max (l_i+1)*N^2/8; Theta(l_i) at fixed N)",
+      "prefactor_note": "Eq. (26) retains the correct (1+1)D physical prefactor g^2 a/2 (consistent with x=1/(ga)^2 and arXiv:2009.13969 App. A); Eqs. (1)-(2) are internally inconsistent (g^2/(2a) and 2a/g^2 vs x=1/(ga)^2, mu=2(m/g)sqrt(x)); Eqs. (29)-(30) print 2xa^3; Eq. (40) drops g^2 a/2.",
+      "fixed_x16_setup": "N=6, x=16, m/g=0.5, gt=1.0 (conclusion scoped strictly to fixed x=16, growing l_i)",
       "l_i_1": {"dHI_over_x": 1.71011, "std_dHE": 2.8374, "root_inf_full": 0.11453, "root_inf_HIonly": 0.082473},
-      "l_i_16": {"dHI_over_x": 0.18571, "std_dHE": 26.1059, "std_dHE_r_all": 28.0892, "std_dHE_incl_10": 24.0503, "root_inf_full": 0.963085, "inf_1_minus_F_full": 0.998637, "root_inf_HIonly": 0.001522}
+      "l_i_16": {"dHI_over_x": 0.18571, "std_dHE": 26.1059, "std_dHE_r_all": 28.0892, "std_dHE_incl_10": 24.0503, "root_inf_full": 0.963085, "inf_1_minus_F_full": 0.998637, "root_inf_HIonly": 0.001522},
+      "fig5_regime": {"setup": "N=6, x=100, m/g=1.0, l_i=12, tau<=0.0285 (gt<=0.57)", "max_abs_dnf": 0.008994, "root_inf_full_end": 0.112042, "root_inf_HIonly_end": 0.001527},
+      "joint_scaling_2009_13969_p_prime_0": {"setup": "N=6, m/g=0.5, gt=1.0, x=l_i^2", "l_i_16_x256_std_tau": 0.8158, "l_i_16_x256_root_inf_full": 0.023455}
     },
     "audit_toy_proxy_dataset": {
       "data_sha256": "4ed462dd50330872c87ed7bdca7ed23970e9838ac85a8ca55eb42ae136ca3c8c",
       "total_rows": 8192,
-      "bound_states_observed": 817,
-      "exact_bound_state_fraction": "[0.09961666666, 0.09961666667]",
-      "max_strang_ratio_vs_ed": 0.3386,
-      "max_unmonitored_sep_diff": 0.0283174,
-      "max_edge_pop_observed": 2.287e-23,
+      "full_ed_rows_checked": 8192,
+      "semi_infinite_labels": 817,
+      "finite_out_of_band_states": 811,
+      "in_gap_rows": 6,
+      "exact_semi_infinite_fraction": "[0.09961666666, 0.09961666667]",
+      "exact_finite_avg_fraction": "[0.09887732421, 0.09887732422]",
+      "max_p_diff_full": 0.000686905,
+      "max_strang_ratio_terr_gt_1e10": 15.6396,
+      "max_strang_ratio_terr_gt_1e6": 0.63978,
+      "max_strang_ratio_terr_gt_1e5": 0.37234,
+      "max_strang_ratio_sel24": 0.3386,
+      "max_unmonitored_sep_diff_full": 0.0314769,
+      "max_unmonitored_sep_diff_sel24": 0.0283174,
+      "max_semi_inf_bs_err_all_811": 0.0484624,
+      "max_semi_inf_bs_err_deep_565": 1.221e-14,
+      "max_edge_pop_observed_full": 3.351e-23,
+      "max_edge_pop_observed_sel24": 2.287e-23,
       "certified_edge_bound_L96": "[1.58392e-20, 1.58393e-20]",
       "contains_SU2_gauge_physics": false
     }
@@ -106,7 +127,11 @@
     {"id": "Ilcic2026", "arxiv": "2602.18080"},
     {"id": "Gupta2026", "arxiv": "2603.24698"},
     {"id": "Kaji2026", "arxiv": "2610.24091"},
-    {"id": "Bauer2026", "arxiv": "2611.00214"}
+    {"id": "Bauer2026", "arxiv": "2611.00214"},
+    {"id": "Banuls2017", "doi": "10.1103/PhysRevX.7.041046", "arxiv": "1707.06434"},
+    {"id": "Wang2020", "doi": "10.1103/PRXQuantum.1.010303", "arxiv": "1908.03997"},
+    {"id": "Davoudi2021", "doi": "10.1103/PhysRevD.104.074505", "arxiv": "2009.11802"},
+    {"id": "Dasgupta2022", "doi": "10.1103/PhysRevA.105.023322", "arxiv": "2009.13969"}
   ],
   "verification": {
     "command": "sh verify.sh",
